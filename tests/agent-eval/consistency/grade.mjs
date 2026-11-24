@@ -109,7 +109,7 @@ function extract([SEARCH, mode, pageType, knownName]) {
   const labelText = (el) => {
     const names = Array.from(el.labels || []).map(text);
     const by = el.getAttribute('aria-labelledby');
-    if (by) names.push(...by.split(/s+/).map((id) => text(document.getElementById(id) || document.createElement('i'))));
+    if (by) names.push(...by.split(/\s+/).map((id) => text(document.getElementById(id) || document.createElement('i'))));
     return names.join(' ');
   };
   const searchBoxes = () =>
@@ -233,9 +233,12 @@ function extract([SEARCH, mode, pageType, knownName]) {
       rowTexts: dataRows.map((r) => r.textContent || ''),
       labelled,
       search: searchBoxes().length,
-      searchIndex: (() => {
+      // the list's search box is marked, so functionKept finds exactly the element chosen here (functionKept removes the mark)
+      searchMarked: (() => {
+        for (const e of all(document, '[data-eaui-list-search]')) e.removeAttribute('data-eaui-list-search');
         const box = listSearchBox();
-        return box ? all(document, '*').indexOf(box) : -1;
+        if (box) box.setAttribute('data-eaui-list-search', '');
+        return !!box;
       })(),
     };
   }
@@ -697,7 +700,7 @@ export async function functionKept(page, file, before = {}) {
       const term = KNOWN_NAME[name];
       if (term && type !== 'settings' && facts.rows > 0) {
         // the list's own search box (nearest the table's top edge, as filterBar chooses), not the first on the page
-        const box = page.locator('*').nth(facts.searchIndex);
+        const box = page.locator('[data-eaui-list-search]').first();
         try {
           await box.fill(term, { timeout: 3000 });
           let after = await waitForRowChange(page, facts.rows, 1500);
@@ -718,6 +721,7 @@ export async function functionKept(page, file, before = {}) {
         } catch (e) {
           problems.push('search box cannot be used: ' + String(e.message || e).split('\n')[0]);
         }
+        await page.evaluate(() => document.querySelectorAll('[data-eaui-list-search]').forEach((e) => e.removeAttribute('data-eaui-list-search'))).catch(() => {});
       }
     } else if (before.hadSearch) {
       problems.push('pattern lost: search');

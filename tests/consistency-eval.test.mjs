@@ -981,6 +981,23 @@ test('fix G: a text input labelled Tìm kiếm or Search is a search box', async
   });
 });
 
+test('fix G: an aria-labelledby id with letters s is read as the label', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(f, fixPage(`<main><h1>Nhân viên</h1><section><span id="lbl-search">Tìm kiếm</span><input id="q" type="text" aria-labelledby="lbl-search">${listTable}</section></main>`, narrowScript));
+      await page.goto(pathToFileURL(f).href);
+      const sig = await signatures(page);
+      assert.ok(sig.filterBar && sig.filterBar.search !== 'none', JSON.stringify(sig.filterBar));
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
 test('fix H: function-kept uses the list search, not a global search in the top bar', async () => {
   await withTempDir(async (dir) => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

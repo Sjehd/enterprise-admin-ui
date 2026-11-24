@@ -69,7 +69,17 @@ function extract([SEARCH, mode, pageType, knownName]) {
   const chromeCache = new Map();
   const isChromeEl = (c) => {
     if (!chromeCache.has(c)) {
-      chromeCache.set(c, c.matches(CHROME) && !c.contains(main) && !c.querySelector('main, [role="main"], h1, table, [role="table"], [role="grid"], [role="row"]'));
+      // A sidebar at the left edge whose only h1 is its brand or logo is still chrome.
+      const brandOnly = (h) => {
+        const b = h.closest('[class*="brand" i], [class*="logo" i]');
+        return !!b && c.contains(b);
+      };
+      const heads = all(c, 'h1');
+      const brandH1 = heads.length > 0 && c.matches('aside, nav') && rectOf(c).left <= 8 && heads.every(brandOnly);
+      chromeCache.set(
+        c,
+        c.matches(CHROME) && !c.contains(main) && !c.querySelector('main, [role="main"], table, [role="table"], [role="grid"], [role="row"]') && (!heads.length || brandH1)
+      );
     }
     return chromeCache.get(c);
   };
@@ -94,6 +104,31 @@ function extract([SEARCH, mode, pageType, knownName]) {
     return '';
   };
   const stripMarks = (s) => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
+  // Search boxes: the audit's selector, plus a visible text input whose label reads as search ("Search", "Tìm kiếm").
+  const SEARCH_LABEL = /search|tìm kiếm|tìm/i;
+  const labelText = (el) => {
+    const names = Array.from(el.labels || []).map(text);
+    const by = el.getAttribute('aria-labelledby');
+    if (by) names.push(...by.split(/s+/).map((id) => text(document.getElementById(id) || document.createElement('i'))));
+    return names.join(' ');
+  };
+  const searchBoxes = () =>
+    all(document, 'input, [role="searchbox"]').filter((b) => (b.matches(SEARCH) || (b.tagName === 'INPUT' && /^(?:text|)$/i.test(b.getAttribute('type') || '') && SEARCH_LABEL.test(labelText(b)))) && vis(b) && !b.closest('aside'));
+  // the list's own search: the visible box nearest the table's top edge (a global search in the top bar is further away)
+  const listSearchBox = () => {
+    let box = null;
+    let best = Infinity;
+    const top = root ? rectOf(root).top : 0;
+    for (const b of searchBoxes()) {
+      const r = rectOf(b);
+      const d = Math.abs(r.top + r.height / 2 - top);
+      if (d < best) {
+        best = d;
+        box = b;
+      }
+    }
+    return box;
+  };
   const CELL = 'td, [role="cell"], [role="gridcell"]';
   const cellsOf = (row) => {
     const c = all(row, CELL);
@@ -197,7 +232,11 @@ function extract([SEARCH, mode, pageType, knownName]) {
       rows: dataRows.length,
       rowTexts: dataRows.map((r) => r.textContent || ''),
       labelled,
-      search: all(document, SEARCH).filter((b) => vis(b) && !b.closest('aside')).length,
+      search: searchBoxes().length,
+      searchIndex: (() => {
+        const box = listSearchBox();
+        return box ? all(document, '*').indexOf(box) : -1;
+      })(),
     };
   }
 
@@ -235,12 +274,20 @@ function extract([SEARCH, mode, pageType, knownName]) {
     return (opts.length >= 2 && opts.every((o) => PAGE_SIZE_OPT.test(o))) || PAGE_SIZE_NAME.test(name);
   };
 
-  const detectPagination = (scope) => {
+  // `keep` narrows what a scope offers (used to read only what follows the table when the scope is <main>).
+  const detectPagination = (scope, keep = () => true) => {
     const kinds = new Set();
     const els = [];
-    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c));
+    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
     const digits = ctrls.filter((c) => /^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || ''));
-    if (digits.length >= 2) {
+    const stepped = ctrls.filter((c) => {
+      const name = stripMarks(accName(c));
+      const raw = accName(c).trim();
+      return PREV.test(name) || NEXT.test(name) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
+    });
+    // a single page number is a numbered pager when it is the current page or sits beside a prev/next control
+    const lone = digits.length === 1 && (digits[0].getAttribute('aria-current') === 'page' || stepped.some((p) => p.parentElement === digits[0].parentElement));
+    if (digits.length >= 2 || lone) {
       kinds.add('numbered');
       els.push(...digits);
     }
@@ -256,13 +303,13 @@ function extract([SEARCH, mode, pageType, knownName]) {
       }
     }
     for (const s of all(scope, 'select')) {
-      if (inTable(s) || !vis(s)) continue;
+      if (inTable(s) || !vis(s) || !keep(s)) continue;
       if (isPageSize(s)) {
         kinds.add('page-size-select');
         els.push(s);
       }
     }
-    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && RANGE.test(text(e)) && !all(e, '*').some((k) => RANGE.test(text(k))));
+    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && keep(e) && RANGE.test(text(e)) && !all(e, '*').some((k) => RANGE.test(text(k))));
     if (holders.length) {
       kinds.add('range-text');
       els.push(holders[0]);
@@ -275,6 +322,10 @@ function extract([SEARCH, mode, pageType, knownName]) {
     let found = detectPagination(container);
     if (!found.kinds.size && container.parentElement && container.parentElement !== main && container.parentElement !== document.body) {
       found = detectPagination(container.parentElement);
+    }
+    // a pager beside the table's block, inside <main>: read what follows the table in document order
+    if (!found.kinds.size) {
+      found = detectPagination(main, (e) => !table.contains(e) && !!(table.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
     }
     if (!found.kinds.size) return null;
     const tr = rectOf(table);
@@ -291,17 +342,7 @@ function extract([SEARCH, mode, pageType, knownName]) {
   guard('filterBar', () => {
     if (!table) return null;
     const tr = rectOf(table);
-    const boxes = all(document, SEARCH).filter((b) => vis(b) && !b.closest('aside'));
-    let box = null;
-    let best = Infinity;
-    for (const b of boxes) {
-      const r = rectOf(b);
-      const d = Math.abs(r.top + r.height / 2 - tr.top);
-      if (d < best) {
-        best = d;
-        box = b;
-      }
-    }
+    const box = listSearchBox();
     let search = 'none';
     if (box) {
       const r = rectOf(box);
@@ -655,12 +696,19 @@ export async function functionKept(page, file, before = {}) {
     if (facts.search > 0) {
       const term = KNOWN_NAME[name];
       if (term && type !== 'settings' && facts.rows > 0) {
-        const box = page.locator(SEARCH_SELECTOR).filter({ visible: true }).first();
+        // the list's own search box (nearest the table's top edge, as filterBar chooses), not the first on the page
+        const box = page.locator('*').nth(facts.searchIndex);
         try {
           await box.fill(term, { timeout: 3000 });
           let after = await waitForRowChange(page, facts.rows, 1500);
           if (after.rows === facts.rows) {
+            // Enter may submit a form that reloads the page (e.g. with ?q=): then read the facts of the new page
+            const navigated = page.waitForEvent('framenavigated', { timeout: 1500 }).then(() => true, () => false);
             await box.press('Enter').catch(() => {});
+            if (await navigated) {
+              await page.waitForLoadState('load').catch(() => {});
+              await settle(page);
+            }
             after = await waitForRowChange(page, facts.rows, 1500);
           }
           const allMatch = after.rowTexts.length > 0 && after.rowTexts.every((t) => t.includes(term));

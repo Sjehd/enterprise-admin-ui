@@ -939,6 +939,103 @@ test('fix D: a pattern that cannot be read is not "kept"', async () => {
   });
 });
 
+
+// ---- fixes E-J: pager beside its block, one-page pager, search by label, list search, search forms, brand h1 ----------
+const NAMES = ['Nguyễn Văn An', 'Trần Bình', 'Lê Cường', 'Phạm Dung'];
+const namedRows = NAMES.map((n) => `<tr><td>${n}</td></tr>`).join('');
+const tenRows = Array.from({ length: 10 }, (_, i) => `<tr><td>Dòng ${i + 1}</td></tr>`).join('');
+const fixPage = (body, script = '') => `<!doctype html><meta charset="utf-8"><title>x</title><body style="margin:0">${body}${script ? `<script>${script}</script>` : ''}</body>`;
+const narrowScript = `const q = document.getElementById('q'); q.addEventListener('input', () => { for (const r of document.querySelectorAll('#b tr')) r.style.display = !q.value || r.textContent.includes(q.value) ? '' : 'none'; });`;
+const listTable = `<table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody id="b">${namedRows}</tbody></table>`;
+
+test('fix E: a pager beside the table block inside <main> is found', async () => {
+  const sig = await sigOfHtml(
+    fixPage(
+      `<main><div class="table-responsive"><table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody>${tenRows}</tbody></table></div><nav class="pagination"><a href="#1">1</a><a href="#2">2</a><a href="#n">Next</a></nav><p>1–10 of 57</p></main>`
+    )
+  );
+  assert.deepEqual(sig.pagination && sig.pagination.kinds, ['numbered', 'prev-next', 'range-text']);
+});
+
+test('fix F: a one-page numbered pager reads like the same pager with several pages', async () => {
+  const one = await sigOfHtml(shell('', '<div><button>‹</button><button aria-current="page">1</button><button>›</button></div>'));
+  const many = await sigOfHtml(shell('', '<div><button>‹</button><button aria-current="page">1</button><button>2</button><button>3</button><button>›</button></div>'));
+  assert.deepEqual(one.pagination.kinds, ['numbered', 'prev-next']);
+  assert.deepEqual(many.pagination.kinds, one.pagination.kinds);
+});
+
+test('fix G: a text input labelled Tìm kiếm or Search is a search box', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(f, fixPage(`<main><h1>Nhân viên</h1><section><label for="q">Tìm kiếm</label><input id="q" type="text">${listTable}</section></main>`, narrowScript));
+      await page.goto(pathToFileURL(f).href);
+      const sig = await signatures(page);
+      assert.ok(sig.filterBar && sig.filterBar.search !== 'none', JSON.stringify(sig.filterBar));
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+test('fix H: function-kept uses the list search, not a global search in the top bar', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(f, fixPage(`<header style="height:48px"><input type="search" aria-label="Search everything"></header><main><h1>Nhân viên</h1><section><input type="search" id="q" aria-label="Tìm nhân viên">${listTable}</section></main>`, narrowScript));
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+test('fix I: a search form whose Enter reloads with ?q= is read after the reload', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(
+        f,
+        fixPage(
+          `<main><h1>Nhân viên</h1><section><form method="get"><input type="search" name="q" aria-label="Tìm nhân viên"></form>${listTable}</section></main>`,
+          `const q = new URLSearchParams(location.search).get('q'); if (q) for (const r of document.querySelectorAll('#b tr')) if (!r.textContent.includes(q)) r.remove();`
+        )
+      );
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+test('fix J: a sidebar with a brand h1 is still chrome', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await withTempDir(async (dir) => {
+      const f = join(dir, 'v.html');
+      writeFileSync(
+        f,
+        fixPage(
+          `<aside style="width:200px"><h1 class="brand" style="font-size:14px">ChấmCông</h1><div><a href="#a" class="active">Nhân viên</a><a href="#b">Bảng công</a><a href="#c">Nghỉ phép</a></div></aside><main><h1 style="font-size:30px">Nhân viên</h1>${listTable}</main>`
+        )
+      );
+      await page.goto(pathToFileURL(f).href);
+      const sig = await signatures(page);
+      assert.equal(sig.filterBar, null, JSON.stringify(sig.filterBar));
+      assert.equal(sig.pageHeader.fontSize, 30);
+    });
+  } finally {
+    await page.close();
+  }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Task 3: grade(before, after) — change metrics, report JSON
 // ---------------------------------------------------------------------------------------------------------------

@@ -341,85 +341,7 @@ function extract([SEARCH, mode, pageType, knownName]) {
     return { kinds: [...found.kinds].sort(), position: mean >= tableMid ? 'below' : 'above' };
   });
 
-  // ---- filter bar --------------------------------------------------------------------------------------------
-  guard('filterBar', () => {
-    if (!table) return null;
-    const tr = rectOf(table);
-    const box = listSearchBox();
-    let search = 'none';
-    if (box) {
-      const r = rectOf(box);
-      search = r.left + r.width / 2 < tr.left + tr.width / 2 ? 'left' : 'right';
-    }
-    const free = (el) => !inChrome(el) && !inTable(el) && !el.closest('table, [role="grid"], [role="table"]') && vis(el);
-    // chips must sit in the content column, just above the results
-    const nearTable = (el) => {
-      const r = rectOf(el);
-      return r.bottom <= tr.top + 4 && tr.top - r.top <= 400 && r.left >= tr.left - 48;
-    };
-    const FILTER_WORD = /^(?:more )?(?:filters?|bộ lọc|lọc|lọc nâng cao|advanced filters?)$/i;
-    const panelBtn = all(document, 'button, [role="button"]').some((b) => {
-      if (!free(b)) return false;
-      const name = stripMarks(accName(b));
-      return FILTER_WORD.test(name) || (/filter|lọc/i.test(name) && b.hasAttribute('aria-expanded') && name.length <= 24 && !/^(?:xóa|clear|reset|đặt lại|bỏ)/i.test(name));
-    });
-    let chips = all(document, '[role="tablist"]').some((l) => free(l) && nearTable(l) && all(l, '[role="tab"]').length >= 2);
-    if (!chips) {
-      const parents = new Set();
-      for (const c of all(document, 'button, a, [role="tab"], [role="radio"]')) if (free(c) && c.parentElement) parents.add(c.parentElement);
-      for (const p of parents) {
-        if (inChrome(p) || !nearTable(p)) continue;
-        const kids = Array.from(p.children).filter((k) => k.matches('button, a, [role="tab"], [role="radio"], label') && vis(k));
-        if (kids.length < 2) continue;
-        if (kids.some((k) => /^\d{1,4}$/.test(text(k)))) continue;
-        if (kids.some((k) => PREV.test(stripMarks(accName(k))) || NEXT.test(stripMarks(accName(k))))) continue;
-        const stateful = kids.filter((k) => k.hasAttribute('aria-pressed') || k.hasAttribute('aria-selected') || k.getAttribute('role') === 'tab' || k.getAttribute('role') === 'radio').length;
-        const active = kids.filter((k) => k.getAttribute('aria-current') === 'true' || /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i.test(k.getAttribute('class') || '')).length;
-        if (stateful >= 2 || (kids.length >= 3 && active >= 1)) {
-          chips = true;
-          break;
-        }
-      }
-    }
-    const selects = all(document, 'select, [role="combobox"]').some((s) => free(s) && !(s.tagName === 'SELECT' && isPageSize(s)));
-    const control = panelBtn ? 'panel-button' : chips ? 'chips' : selects ? 'select' : null;
-    return search !== 'none' || control ? { search, control } : null;
-  });
-
-  // ---- page header -------------------------------------------------------------------------------------------
-  guard('pageHeader', () => {
-    let h = all(main, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside'))[0];
-    if (!h) h = all(document, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside, nav'))[0];
-    if (!h) {
-      const h2 = all(main, 'h2').filter((e) => vis(e) && !e.closest('aside'))[0];
-      if (h2 && (!table || rectOf(h2).top < rectOf(table).top)) h = h2;
-    }
-    if (!h) return null;
-    const hr = rectOf(h);
-    let action = null;
-    let level = h;
-    for (let i = 0; i < 3 && !action; i++) {
-      level = level.parentElement;
-      if (!level || level === main || level === document.body || level.tagName === 'ASIDE') break;
-      if (table && level.contains(table)) break;
-      action = all(level, 'button, a[class*="btn" i], a[class*="button" i], [role="button"]').find(
-        (b) => vis(b) && !b.closest('nav, [class*="breadcrumb" i], [class*="crumb" i]') && b !== h && !h.contains(b)
-      );
-    }
-    let position = 'none';
-    if (action) {
-      const br = rectOf(action);
-      if (br.top >= hr.bottom - 4) position = 'below-title';
-      else position = br.left + br.width / 2 > hr.left + hr.width / 2 ? 'header-right' : 'header-left';
-    }
-    const crumb = all(document, 'nav[aria-label*="breadcrumb" i], nav[aria-label*="đường dẫn" i], [aria-label="Breadcrumb" i], ol[class*="crumb" i], [class*="breadcrumb" i], [class*="crumbs" i]').some(
-      (c) => vis(c) && !c.closest('aside')
-    );
-    return { tag: h.tagName.toLowerCase(), fontSize: Math.round(parseFloat(getComputedStyle(h).fontSize)), action: position, breadcrumb: crumb };
-  });
-
-  // ---- status badges -----------------------------------------------------------------------------------------
-  guard('statusBadge', () => {
+  const readBadges = () => {
     // any CSS colour (rgb, oklch, color-mix, color(srgb ...)) through a canvas pixel, over white
     const cv = document.createElement('canvas');
     cv.width = cv.height = 1;
@@ -459,7 +381,128 @@ function extract([SEARCH, mode, pageType, knownName]) {
       if (!(label in map)) map[label] = colour;
     }
     return Object.keys(map).length ? map : null;
+  };
+
+  // ---- filter bar --------------------------------------------------------------------------------------------
+  guard('filterBar', () => {
+    if (!table) return null;
+    const tr = rectOf(table);
+    const box = listSearchBox();
+    let search = 'none';
+    if (box) {
+      const r = rectOf(box);
+      search = r.left + r.width / 2 < tr.left + tr.width / 2 ? 'left' : 'right';
+    }
+    const free = (el) => !inChrome(el) && !inTable(el) && !el.closest('table, [role="grid"], [role="table"]') && vis(el);
+    // chips must sit in the content column, just above the results
+    const nearTable = (el) => {
+      const r = rectOf(el);
+      return r.bottom <= tr.top + 4 && tr.top - r.top <= 400 && r.left >= tr.left - 48;
+    };
+    const FILTER_WORD = /^(?:more )?(?:filters?|bộ lọc|lọc|lọc nâng cao|advanced filters?)$/i;
+    const panelBtn = all(document, 'button, [role="button"]').some((b) => {
+      if (!free(b)) return false;
+      const name = stripMarks(accName(b));
+      return FILTER_WORD.test(name) || (/filter|lọc/i.test(name) && b.hasAttribute('aria-expanded') && name.length <= 24 && !/^(?:xóa|clear|reset|đặt lại|bỏ)/i.test(name));
+    });
+    // each control that filters the list: a tab list, a group of chips, or a select; page-size selects are not filters
+    const norm = (t) => stripMarks(t).toLowerCase().replace(/\s*[(\[]?\d+[)\]]?\s*$/, '').trim();
+    let badgeTexts = new Set();
+    try {
+      badgeTexts = new Set(Object.keys(readBadges() || {}).map(norm));
+    } catch (e) {
+      badgeTexts = new Set();
+    }
+    const nameOf = (el) => {
+      const parts = [el.getAttribute('aria-label') || '', el.getAttribute('title') || ''];
+      if (el.labels && el.labels.length) parts.push(text(el.labels[0]));
+      for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/)) {
+        const l = id && document.getElementById(id);
+        if (l) parts.push(text(l));
+      }
+      const fs = el.closest('fieldset');
+      if (fs && fs.querySelector('legend')) parts.push(text(fs.querySelector('legend')));
+      // a short heading or label just before the control
+      const prev = el.previousElementSibling;
+      if (prev && !prev.matches('input, select, button, table') && text(prev).length <= 30) parts.push(text(prev));
+      return parts.join(' ');
+    };
+    const STATUS_WORD = /trạng thái|tình trạng|status/i;
+    const controls = [];
+    const seen = new Set();
+    for (const l of all(document, '[role="tablist"]')) {
+      const tabs = all(l, '[role="tab"]');
+      if (free(l) && nearTable(l) && tabs.length >= 2) {
+        seen.add(l);
+        controls.push({ kind: 'tabs', el: l, texts: tabs.map((k) => text(k)) });
+      }
+    }
+    const parents = new Set();
+    for (const c of all(document, 'button, a, [role="tab"], [role="radio"]')) if (free(c) && c.parentElement) parents.add(c.parentElement);
+    for (const p of parents) {
+      if (seen.has(p) || inChrome(p) || !nearTable(p)) continue;
+      const kids = Array.from(p.children).filter((k) => k.matches('button, a, [role="tab"], [role="radio"], label') && vis(k));
+      if (kids.length < 2) continue;
+      if (kids.some((k) => /^\d{1,4}$/.test(text(k)))) continue;
+      if (kids.some((k) => PREV.test(stripMarks(accName(k))) || NEXT.test(stripMarks(accName(k))))) continue;
+      const stateful = kids.filter((k) => k.hasAttribute('aria-pressed') || k.hasAttribute('aria-selected') || k.getAttribute('role') === 'tab' || k.getAttribute('role') === 'radio').length;
+      const active = kids.filter((k) => k.getAttribute('aria-current') === 'true' || /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i.test(k.getAttribute('class') || '')).length;
+      if (stateful >= 2 || (kids.length >= 3 && active >= 1)) {
+        const tabLike = kids.filter((k) => k.getAttribute('role') === 'tab').length * 2 > kids.length;
+        controls.push({ kind: tabLike ? 'tabs' : 'chips', el: p, texts: kids.map((k) => text(k)) });
+      }
+    }
+    for (const s of all(document, 'select, [role="combobox"]')) {
+      if (!free(s) || (s.tagName === 'SELECT' && isPageSize(s))) continue;
+      const opts = s.tagName === 'SELECT' ? all(s, 'option').map((o) => text(o)) : [];
+      controls.push({ kind: 'select', el: s, texts: opts, first: opts[0] || '' });
+    }
+    const isStatus = (c) => {
+      if (STATUS_WORD.test(nameOf(c.el)) || (c.kind === 'select' && STATUS_WORD.test(c.first || ''))) return true;
+      const hits = new Set(c.texts.map(norm).filter((t) => t && badgeTexts.has(t)));
+      return hits.size >= 2;
+    };
+    controls.sort((x, y) => (x.el.compareDocumentPosition(y.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const statusCtl = controls.find(isStatus);
+    const status = statusCtl ? statusCtl.kind : 'none';
+    const others = panelBtn ? 'panel' : controls.some((c) => c !== statusCtl) ? 'inline' : 'none';
+    return search !== 'none' || status !== 'none' || others !== 'none' ? { search, status, others } : null;
   });
+
+  // ---- page header -------------------------------------------------------------------------------------------
+  guard('pageHeader', () => {
+    let h = all(main, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside'))[0];
+    if (!h) h = all(document, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside, nav'))[0];
+    if (!h) {
+      const h2 = all(main, 'h2').filter((e) => vis(e) && !e.closest('aside'))[0];
+      if (h2 && (!table || rectOf(h2).top < rectOf(table).top)) h = h2;
+    }
+    if (!h) return null;
+    const hr = rectOf(h);
+    let action = null;
+    let level = h;
+    for (let i = 0; i < 3 && !action; i++) {
+      level = level.parentElement;
+      if (!level || level === main || level === document.body || level.tagName === 'ASIDE') break;
+      if (table && level.contains(table)) break;
+      action = all(level, 'button, a[class*="btn" i], a[class*="button" i], [role="button"]').find(
+        (b) => vis(b) && !b.closest('nav, [class*="breadcrumb" i], [class*="crumb" i]') && b !== h && !h.contains(b)
+      );
+    }
+    let position = 'none';
+    if (action) {
+      const br = rectOf(action);
+      if (br.top >= hr.bottom - 4) position = 'below-title';
+      else position = br.left + br.width / 2 > hr.left + hr.width / 2 ? 'header-right' : 'header-left';
+    }
+    const crumb = all(document, 'nav[aria-label*="breadcrumb" i], nav[aria-label*="đường dẫn" i], [aria-label="Breadcrumb" i], ol[class*="crumb" i], [class*="breadcrumb" i], [class*="crumbs" i]').some(
+      (c) => vis(c) && !c.closest('aside')
+    );
+    return { tag: h.tagName.toLowerCase(), fontSize: Math.round(parseFloat(getComputedStyle(h).fontSize)), action: position, breadcrumb: crumb };
+  });
+
+  // ---- status badges -----------------------------------------------------------------------------------------
+  guard('statusBadge', readBadges);
 
   // ---- date format -------------------------------------------------------------------------------------------
   guard('dateFormat', () => {
@@ -549,7 +592,7 @@ function agree(pattern, a, b) {
     return a.tag === b.tag && a.fontSize === b.fontSize && a.breadcrumb === b.breadcrumb && (a.action === 'none' || b.action === 'none' || a.action === b.action);
   }
   if (pattern === 'filterBar') {
-    return (a.search === 'none' || b.search === 'none' || a.search === b.search) && (!a.control || !b.control || a.control === b.control);
+    return ['search', 'status', 'others'].every((k) => a[k] === 'none' || b[k] === 'none' || a[k] === b[k]);
   }
   return JSON.stringify(a) === JSON.stringify(b);
 }

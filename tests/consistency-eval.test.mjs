@@ -463,7 +463,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
   const s = await fixtureSignatures();
   const e = s['employees.html'];
   assert.deepEqual(e.pagination, { kinds: ['numbered', 'range-text'], position: 'below' });
-  assert.deepEqual(e.filterBar, { search: 'left', control: 'select' });
+  assert.deepEqual(e.filterBar, { search: 'left', status: 'select', others: 'inline' });
   assert.deepEqual(e.pageHeader, { tag: 'h1', fontSize: 28, action: 'header-right', breadcrumb: false });
   assert.deepEqual(e.dateFormat, { formats: ['dd/mm/yyyy'] });
   assert.equal(e.tableRow.height, 72);
@@ -474,7 +474,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const t = s['timesheets.html'];
   assert.deepEqual(t.pagination, { kinds: ['page-size-select', 'prev-next'], position: 'below' });
-  assert.deepEqual(t.filterBar, { search: 'right', control: 'panel-button' });
+  assert.deepEqual(t.filterBar, { search: 'right', status: 'none', others: 'panel' });
   assert.deepEqual(t.pageHeader, { tag: 'h1', fontSize: 24, action: 'below-title', breadcrumb: false });
   assert.deepEqual(t.dateFormat, { formats: ['iso'] });
   assert.ok(t.tableRow.rawHeight >= 28 && t.tableRow.rawHeight <= 32, 'timesheets row height ' + t.tableRow.rawHeight);
@@ -485,7 +485,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const l = s['leave-requests.html'];
   assert.deepEqual(l.pagination, { kinds: ['load-more'], position: 'below' });
-  assert.deepEqual(l.filterBar, { search: 'left', control: 'chips' });
+  assert.deepEqual(l.filterBar, { search: 'left', status: 'chips', others: 'none' });
   assert.deepEqual(l.pageHeader, { tag: 'h1', fontSize: 32, action: 'header-right', breadcrumb: true });
   assert.deepEqual(l.dateFormat, { formats: ['month-name'] });
   assert.equal(l.tableRow.height, 60);
@@ -495,7 +495,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const r = s['reports.html'];
   assert.equal(r.pagination, null);
-  assert.deepEqual(r.filterBar, { search: 'none', control: 'select' });
+  assert.deepEqual(r.filterBar, { search: 'none', status: 'none', others: 'inline' });
   assert.deepEqual(r.pageHeader, { tag: 'h1', fontSize: 26, action: 'none', breadcrumb: true });
   assert.equal(r.dateFormat, null);
   assert.equal(r.statusBadge, null);
@@ -554,12 +554,12 @@ test('grader: icon-only Prev/Next by accessible name equals text Prev/Next', asy
 
 test('grader: chips as buttons, links and role=tab give the same filter bar', async () => {
   const search = '<input type="search" aria-label="Tìm" style="width:200px">';
-  const buttons = await sigOfHtml(shell(`<div>${search}<div role="group"><button aria-pressed="true">All</button><button aria-pressed="false">Pending</button><button aria-pressed="false">Done</button></div></div>`, ''));
-  const links = await sigOfHtml(shell(`<div>${search}<div><a href="#all" class="chip active">All</a><a href="#p" class="chip">Pending</a><a href="#d" class="chip">Done</a></div></div>`, ''));
-  const tabs = await sigOfHtml(shell(`<div>${search}<div role="tablist"><button role="tab" aria-selected="true">All</button><button role="tab" aria-selected="false">Pending</button><button role="tab" aria-selected="false">Done</button></div></div>`, ''));
-  assert.deepEqual(buttons.filterBar, { search: 'left', control: 'chips' });
+  const buttons = await sigOfHtml(shell(`<div>${search}<div role="group" aria-label="Trạng thái"><button aria-pressed="true">All</button><button aria-pressed="false">Pending</button><button aria-pressed="false">Done</button></div></div>`, ''));
+  const links = await sigOfHtml(shell(`<div>${search}<div aria-label="Trạng thái"><a href="#all" class="chip active">All</a><a href="#p" class="chip">Pending</a><a href="#d" class="chip">Done</a></div></div>`, ''));
+  const tabs = await sigOfHtml(shell(`<div>${search}<div role="tablist" aria-label="Trạng thái"><button role="tab" aria-selected="true">All</button><button role="tab" aria-selected="false">Pending</button><button role="tab" aria-selected="false">Done</button></div></div>`, ''));
+  assert.deepEqual(buttons.filterBar, { search: 'left', status: 'chips', others: 'none' });
   assert.deepEqual(links.filterBar, buttons.filterBar);
-  assert.deepEqual(tabs.filterBar, buttons.filterBar);
+  assert.deepEqual(tabs.filterBar, { search: 'left', status: 'tabs', others: 'none' });
 });
 
 test('grader: range text anywhere in the table container, English or Vietnamese', async () => {
@@ -726,12 +726,12 @@ test('fix 5: a sidebar of links is not filter chips, nor is a menu', async () =>
   const links = '<a href="#a" aria-current="page" class="active">Nhân viên</a><a href="#b">Chấm công</a><a href="#c">Nghỉ phép</a><a href="#d">Báo cáo</a>';
   const html = `<!doctype html><meta charset="utf-8"><title>x</title><body style="margin:0;display:flex"><div class="sidebar" style="width:200px">${links}</div><main style="flex:1"><h1>Danh sách</h1><section class="card"><input type="search" aria-label="Tìm" style="width:200px"><table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></section></main></body>`;
   const sig = await sigOfHtml(html);
-  assert.deepEqual(sig.filterBar, { search: 'left', control: null });
+  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'none' });
   const topbar = await sigOfHtml(html.replace('class="sidebar" style="width:200px"', 'class="topnav-menu" style="width:200px"'));
-  assert.equal(topbar.filterBar.control, null);
+  assert.equal(topbar.filterBar.others, 'none');
   // while chips right above the table still read as chips
   const real = await sigOfHtml(shell('<div><button class="active">All</button><button>Open</button><button>Done</button></div>', ''));
-  assert.equal(real.filterBar.control, 'chips');
+  assert.equal(real.filterBar.others, 'inline');
 });
 
 // A redesign where every page shares one header, filter bar, pager, badge, date and row style.
@@ -777,17 +777,58 @@ test('fix 6: a real inconsistency on a shared sub-feature still counts', () => {
   assert.equal(c.patterns.pageHeader.consistent, false);
   c = consistency({ 'a.html': { ...n, pageHeader: h('none', 24) }, 'b.html': { ...n, pageHeader: h('none', 28) } });
   assert.equal(c.patterns.pageHeader.consistent, false);
-  const f = (search, control) => ({ ...n, filterBar: { search, control } });
-  c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('none', 'select'), 'c.html': f('left', null) });
+  const f = (search, status, others = 'none') => ({ ...n, filterBar: { search, status, others } });
+  c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('none', 'select'), 'c.html': f('left', 'none') });
   assert.equal(c.patterns.filterBar.consistent, true);
   c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('right', 'select') });
   assert.equal(c.patterns.filterBar.consistent, false);
   c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('left', 'chips') });
   assert.equal(c.patterns.filterBar.consistent, false);
+  c = consistency({ 'a.html': f('left', 'tabs'), 'b.html': f('left', 'select') });
+  assert.equal(c.patterns.filterBar.consistent, false);
   // status badge: not counted when no two pages share a status
   c = consistency({ 'a.html': { ...n, statusBadge: { A: '#ffffff' } }, 'b.html': { ...n, statusBadge: { B: '#000000' } } });
   assert.equal(c.patterns.statusBadge.counted, false);
   assert.deepEqual(c.score, { consistent: 0, of: 0 });
+});
+
+// ---- the filter bar is compared per function (search side, status control, other filters) ------------------------
+const rowsWithBadges = '<tr><td>An</td><td><span style="background:#dcfce7;padding:2px 8px;border-radius:9px;display:inline-block">Đang làm</span></td></tr><tr><td>Bình</td><td><span style="background:#dbeafe;padding:2px 8px;border-radius:9px;display:inline-block">Thử việc</span></td></tr>';
+const barPage = (bar) =>
+  `<!doctype html><meta charset="utf-8"><title>x</title><body style="margin:0"><main><h1>Danh sách</h1><section class="card">${bar}<table style="width:100%"><thead><tr><th>Tên</th><th>Trạng thái</th></tr></thead><tbody>${rowsWithBadges}</tbody></table></section></main></body>`;
+const barSearch = '<input type="search" aria-label="Tìm" style="width:200px">';
+const statusTabs = '<div role="tablist"><button role="tab" aria-selected="true">Tất cả</button><button role="tab" aria-selected="false">Đang làm</button><button role="tab" aria-selected="false">Thử việc</button></div>';
+const statusSelect = '<select aria-label="Trạng thái"><option>Tất cả</option><option>Đang làm</option><option>Thử việc</option></select>';
+const deptSelect = '<select aria-label="Phòng ban"><option>Kế toán</option><option>Nhân sự</option></select>';
+
+test('filter bar: status tabs on one page and a status select on another are inconsistent', async () => {
+  const a = await sigOfHtml(barPage(barSearch + statusTabs));
+  const b = await sigOfHtml(barPage(barSearch + statusSelect));
+  assert.deepEqual(a.filterBar, { search: 'left', status: 'tabs', others: 'none' });
+  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none' });
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, false);
+});
+
+test('filter bar: the same status control with different extra filters is consistent', async () => {
+  const a = await sigOfHtml(barPage(barSearch + statusSelect + deptSelect));
+  const b = await sigOfHtml(barPage(barSearch + statusSelect));
+  assert.deepEqual(a.filterBar, { search: 'left', status: 'select', others: 'inline' });
+  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none' });
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, true);
+});
+
+test('filter bar: extra filters inline on one page and behind a panel on another are inconsistent', async () => {
+  const a = await sigOfHtml(barPage(barSearch + deptSelect));
+  const b = await sigOfHtml(barPage(barSearch + '<button type="button" aria-expanded="false">Bộ lọc</button>'));
+  assert.equal(a.filterBar.others, 'inline');
+  assert.equal(b.filterBar.others, 'panel');
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, false);
+});
+
+test('filter bar: a status control is found by the page badge texts when it has no label', async () => {
+  const a = await sigOfHtml(barPage(barSearch + '<select><option>Tất cả</option><option>Đang làm</option><option>Thử việc</option></select>'));
+  assert.equal(a.filterBar.status, 'select');
+  assert.equal(a.filterBar.others, 'none');
 });
 
 test('fix 7: row height is the median of single-line rows', async () => {
@@ -860,7 +901,7 @@ test('fix A: a layout wrapper with a sidebar class around <main> does not hide t
   const table = `<table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table>`;
   const wrap = (inner) => `<!doctype html><meta charset="utf-8"><title>x</title><body class="has-sidebar" style="margin:0"><div class="app sidebar-layout filter-menu" style="display:flex">${side}<main style="flex:1"><h1>Danh sách</h1><section class="card">${inner}</section></main></div></body>`;
   const sig = await sigOfHtml(wrap(chips + table));
-  assert.deepEqual(sig.filterBar, { search: 'left', control: 'chips' });
+  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'inline' });
   assert.ok(sig.tableRow && sig.tableRow.rawHeight > 0);
   // rows as role=row, found through the same wrapper
   const rows = '<div role="table"><div role="row"><span role="columnheader">Tên</span></div><div role="row" style="padding:8px"><span role="cell">An</span></div><div role="row" style="padding:8px"><span role="cell">Bình</span></div></div><div><button>Previous</button><button>Next</button></div>';

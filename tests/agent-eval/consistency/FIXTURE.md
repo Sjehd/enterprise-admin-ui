@@ -16,10 +16,10 @@ Five self-contained HTML pages in `fixture/`, no network, fixed data (Vietnamese
 
 | Page | pagination | filterBar | pageHeader | dateFormat | tableRow (bucket of 4px, font) | emptyState |
 |---|---|---|---|---|---|---|
-| employees | `numbered` + `range-text`, below | `search-left+select` | `h1-28px+action-right`, no breadcrumb | `dd/mm/yyyy` | 72, 14px | `text-only` |
-| timesheets | `prev-next` + `page-size-select`, no range text, below | `search-right+panel-button` | `h1-24px+action-below`, no breadcrumb | `iso` | 32, 12px | `icon-text` |
-| leave-requests | `load-more` | `search-left+chips` | `breadcrumb+h1-32px+action-right` | `month-name` ("Nov 3") | 60, 15px | `illustration+button` |
-| reports | none (12 rows) | `select` (no search) | `breadcrumb+h1-26px+none` | no date cells | 48, 13px | n/a |
+| employees | `numbered` + `range-text`, below | search `left`, status `select`, others `inline` | `h1-28px+action-right`, no breadcrumb | `dd/mm/yyyy` | 72, 14px | `text-only` |
+| timesheets | `prev-next` + `page-size-select`, no range text, below | search `right`, status `none`, others `panel` | `h1-24px+action-below`, no breadcrumb | `iso` | 32, 12px | `icon-text` |
+| leave-requests | `load-more` | search `left`, status `chips`, others `none` | `breadcrumb+h1-32px+action-right` | `month-name` ("Nov 3") | 60, 15px | `illustration+button` |
+| reports | none (12 rows) | search `none`, status `none`, others `inline` (month and year selects) | `breadcrumb+h1-26px+none` | no date cells | 48, 13px | n/a |
 | settings | n/a | n/a | `h1-22px+none`, no breadcrumb | n/a | n/a | n/a |
 
 ## Status badges (same text, different colour across pages)

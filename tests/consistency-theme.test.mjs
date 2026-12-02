@@ -105,3 +105,41 @@ test('themeVerdict: hue within 15 degrees is kept, 40 degrees is not, and the wr
   assert.equal(themeVerdict({ p: mk(355, 5), q: mk(10, 60) }).accentKept, false);
   assert.equal(themeVerdict({ p: mk(240, 252) }).replaced, true);
 });
+
+test('theme: a slate-100 secondary before an indigo primary leaves the indigo accent', async () => {
+  const t = await themeFor({
+    css: `.sec{background:#f1f5f9;border:0}.primary{background:#4f46e5;color:#fff;border:0}`,
+    body: `<main><div><h1>Staff</h1><button class="sec">Export</button><button class="primary">Add</button></div></main>`,
+  });
+  assert.ok(t.accent && t.accent.hue >= 230 && t.accent.hue <= 250, JSON.stringify(t.accent));
+});
+
+test('theme: only grey filled buttons give accent null', async () => {
+  const t = await themeFor({
+    css: `.sec{background:#e5e7eb;border:0}.dk{background:#374151;color:#fff;border:0}`,
+    body: `<main><div><h1>Staff</h1><button class="sec">A</button></div><button class="dk">B</button></main>`,
+  });
+  assert.equal(t.accent, null);
+});
+
+test('themeVerdict: a page with a null after theme makes replaced false', () => {
+  const ok = { sidebar: null, accent: null, radius: 4, cardShadows: 0, gradients: 0 };
+  assert.equal(themeVerdict({ a: { theme: { before: ok, after: ok } }, b: { theme: { before: ok, after: null } } }).replaced, false);
+  assert.equal(themeVerdict({ a: { theme: { before: ok, after: ok } }, b: { theme: null } }).replaced, false);
+});
+
+test('theme: a ring-only card (box-shadow 0 0 0 1px, no border) counts as a card', async () => {
+  const t = await themeFor({
+    css: `.card{border:0;border-radius:16px;box-shadow:0 0 0 1px rgba(15,23,42,.1);padding:12px}`,
+    body: `<main><h1>Staff</h1><div class="card"><table><tr><td>a</td></tr></table></div></main>`,
+  });
+  assert.equal(t.radius, 16);
+});
+
+test('theme: a full-width layout wrapper named with-sidebar does not hide a dark aside', async () => {
+  const t = await themeFor({
+    css: `.layout-with-sidebar{background:#fff;min-height:100vh}aside{position:fixed;left:0;top:0;width:240px;height:100vh;background:#0f172a}`,
+    body: `<div class="layout-with-sidebar"><aside>Menu</aside>${MAIN}</div>`,
+  });
+  assert.equal(t.sidebar.tone, 'dark');
+});

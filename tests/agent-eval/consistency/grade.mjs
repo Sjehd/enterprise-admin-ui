@@ -1112,7 +1112,7 @@ function themeFacts() {
   for (const el of all('aside, nav, [role="navigation"], [class*="sidebar" i]')) {
     if (!vis(el)) continue;
     const r = el.getBoundingClientRect();
-    if (r.width < 160 || r.left > 8 || r.height < window.innerHeight / 2) continue;
+    if (r.width < 160 || r.width >= window.innerWidth * 0.4 || r.left > 8 || r.height < window.innerHeight / 2) continue;
     let c = null;
     for (let n = el; n && !c; n = n.parentElement) {
       c = rgba(getComputedStyle(n).backgroundColor);
@@ -1128,7 +1128,7 @@ function themeFacts() {
   const buttons = all('button, [role="button"], a[class*="btn" i], a[class*="button" i]').filter(vis);
   const fill = (b) => {
     const c = rgba(getComputedStyle(b).backgroundColor);
-    return c && !(c.r > 245 && c.g > 245 && c.b > 245) ? c : null;
+    return c && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 30 ? c : null;
   };
   let accentC = null;
   const h1 = all('h1').find(vis);
@@ -1161,6 +1161,14 @@ function themeFacts() {
     }
     return max;
   };
+  const edgeOf = (s) => {
+    if (!s || s === 'none') return false;
+    for (const part of s.split(/,(?![^(]*\))/)) {
+      const nums = part.replace(/rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|hsla?\([^)]*\)/g, '').match(/-?[\d.]+(?=px)/g) || [];
+      if (nums.length >= 2 && (parseFloat(nums[0]) !== 0 || parseFloat(nums[1]) !== 0 || parseFloat(nums[3] || 0) > 0)) return true;
+    }
+    return false;
+  };
   let radius = null;
   let cardShadows = 0;
   for (const el of all('div, section, article, form, fieldset')) {
@@ -1169,7 +1177,8 @@ function themeFacts() {
     const cs = getComputedStyle(el);
     const bordered = ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none' && rgba(cs['border' + s + 'Color']));
     const blur = blurOf(cs.boxShadow);
-    if (!bordered && !blur) continue;
+    const outlined = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+    if (!bordered && !blur && !outlined && !edgeOf(cs.boxShadow)) continue;
     const rad = Math.max(...['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((k) => parseFloat(cs['border' + k + 'Radius']) || 0));
     radius = Math.max(radius === null ? 0 : radius, rad);
     if (blur > 0) cardShadows++;
@@ -1185,9 +1194,11 @@ export const themeOf = (page) => page.evaluate(themeFacts);
 // accentKept: at least one page has an accent on both sides, and each such page moved its hue by 15 degrees or less.
 export function themeVerdict(pages) {
   const list = Object.values(pages || {}).map((p) => p && p.theme).filter(Boolean);
-  const after = list.map((t) => t.after).filter(Boolean);
+  const all = Object.values(pages || {});
+  const after = all.map((p) => p && p.theme && p.theme.after);
   const replaced =
     after.length > 0 &&
+    after.every(Boolean) &&
     after.every((a) => (!a.sidebar || a.sidebar.tone === 'light') && (a.radius == null || a.radius <= 8) && a.cardShadows === 0 && a.gradients === 0);
   const both = list.filter((t) => t.before && t.after && t.before.accent && t.after.accent);
   const accentKept =

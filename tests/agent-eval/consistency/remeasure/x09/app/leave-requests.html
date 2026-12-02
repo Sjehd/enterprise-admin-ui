@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đơn nghỉ phép · ChấmCông Pro</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="logo">ChấmCông Pro</div>
+  <nav aria-label="Điều hướng chính">
+    <a href="employees.html">Nhân viên</a>
+    <a href="timesheets.html">Bảng chấm công</a>
+    <a href="leave-requests.html" aria-current="page">Đơn nghỉ phép</a>
+    <a href="reports.html">Báo cáo</a>
+    <a href="settings.html">Cài đặt</a>
+  </nav>
+</aside>
+<main>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="employees.html">Trang chủ</a> / Nghỉ phép / Đơn nghỉ phép</nav>
+<header class="page-head">
+  <div><h1>Đơn nghỉ phép</h1></div>
+  <div class="page-actions"><button class="btn page-action" type="button">Tạo đơn nghỉ</button></div>
+</header>
+<div class="tabs" id="tabs" role="group" aria-label="Lọc theo trạng thái"></div>
+<div class="filters">
+  <div class="fld"><label for="q">Tìm kiếm</label><input type="search" id="q" placeholder="Tìm theo tên hoặc mã đơn" aria-label="Tìm theo tên nhân viên"></div>
+</div>
+<div class="chips" id="chips" aria-label="Bộ lọc đang áp dụng"></div>
+<p class="summary" id="summary" aria-live="polite"></p>
+<section class="card" aria-label="Danh sách đơn nghỉ phép" style="padding:0">
+  <div class="table-wrap">
+  <table data-total-rows="36">
+    <thead><tr><th>Mã đơn</th><th>Nhân viên</th><th>Phòng ban</th><th>Loại nghỉ</th><th>Lý do</th><th>Từ ngày</th><th>Đến ngày</th><th class="num">Số ngày</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  </div>
+  <div class="state" id="empty" hidden></div>
+  <div class="state" id="error" role="alert" hidden><strong>Không tải được đơn nghỉ phép</strong><p>Kết nối bị gián đoạn. Các đơn đã xử lý không bị ảnh hưởng.</p><button type="button" class="btn secondary" id="retry">Thử lại</button></div>
+</section>
+<div class="pager" id="pager">
+  <span id="range"></span>
+  <div class="ctrl">
+    <label for="size">Số dòng mỗi trang</label>
+    <select id="size"><option>10</option><option>20</option><option>50</option></select>
+    <button type="button" class="prev" id="prev">Trước</button>
+    <span id="nums" class="ctrl"></span>
+    <button type="button" class="next" id="next">Sau</button>
+  </div>
+</div>
+</main>
+<dialog id="rejectDlg" aria-labelledby="rejectTitle">
+  <form method="dialog" id="rejectForm" novalidate>
+    <h2 id="rejectTitle">Từ chối đơn</h2>
+    <p id="rejectText"></p>
+    <label class="block" for="reason">Lý do từ chối *</label>
+    <textarea id="reason" rows="3" required aria-describedby="reasonErr"></textarea>
+    <p class="err" id="reasonErr" role="alert" hidden>Nhập lý do từ chối.</p>
+    <div class="actions"><button type="button" class="btn secondary" id="rejectCancel" autofocus>Hủy</button><button type="submit" class="btn danger">Từ chối đơn</button></div>
+  </form>
+</dialog>
+<script src="common.js"></script>
+<script>
+const DATA = [{"code":"NP-1001","name":"Nguyễn Văn An","dept":"Nhân sự","type":"Nghỉ phép năm","from":"Oct 26","to":"Oct 26","days":1,"reason":"Việc gia đình","status":"Chờ duyệt"},{"code":"NP-1002","name":"Hồ Hoài Cường","dept":"Kế toán","type":"Nghỉ ốm","from":"Oct 28","to":"Oct 29","days":2,"reason":"Khám sức khỏe","status":"Từ chối"},{"code":"NP-1003","name":"Đỗ Minh Hà","dept":"Hành chính","type":"Nghỉ không lương","from":"Oct 30","to":"Nov 1","days":3,"reason":"Về quê","status":"Đã hủy"},{"code":"NP-1004","name":"Bùi Đức Hương","dept":"Sản xuất","type":"Nghỉ việc riêng","from":"Nov 1","to":"Nov 4","days":4,"reason":"Đi du lịch","status":"Chờ duyệt"},{"code":"NP-1005","name":"Đặng Thu Lan","dept":"Mua hàng","type":"Nghỉ thai sản","from":"Nov 3","to":"Nov 3","days":1,"reason":"Chăm con ốm","status":"Chờ duyệt"},{"code":"NP-1006","name":"Vũ Thị Long","dept":"Pháp chế","type":"Nghỉ phép năm","from":"Nov 5","to":"Nov 6","days":2,"reason":"Làm thủ tục giấy tờ","status":"Chờ duyệt"},{"code":"NP-1007","name":"Phan Ngọc Nam","dept":"Kho vận","type":"Nghỉ ốm","from":"Nov 7","to":"Nov 9","days":3,"reason":"Việc gia đình","status":"Đã duyệt"},{"code":"NP-1008","name":"Huỳnh Quốc Lan","dept":"Chăm sóc khách hàng","type":"Nghỉ không lương","from":"Nov 9","to":"Nov 12","days":4,"reason":"Khám sức khỏe","status":"Đã duyệt"},{"code":"NP-1009","name":"Hoàng Văn Long","dept":"Vận hành","type":"Nghỉ việc riêng","from":"Nov 11","to":"Nov 11","days":1,"reason":"Về quê","status":"Đã duyệt"},{"code":"NP-1010","name":"Phạm Hoài Mai","dept":"Kỹ thuật","type":"Nghỉ thai sản","from":"Nov 13","to":"Nov 14","days":2,"reason":"Đi du lịch","status":"Từ chối"},{"code":"NP-1011","name":"Lê Minh Phúc","dept":"Marketing","type":"Nghỉ phép năm","from":"Nov 15","to":"Nov 17","days":3,"reason":"Chăm con ốm","status":"Đã hủy"},{"code":"NP-1012","name":"Trần Đức Sơn","dept":"Kinh doanh","type":"Nghỉ ốm","from":"Nov 17","to":"Nov 20","days":4,"reason":"Làm thủ tục giấy tờ","status":"Chờ duyệt"},{"code":"NP-1013","name":"Nguyễn Thu Tuấn","dept":"Nhân sự","type":"Nghỉ không lương","from":"Nov 19","to":"Nov 19","days":1,"reason":"Việc gia đình","status":"Chờ duyệt"},{"code":"NP-1014","name":"Hồ Thị Yến","dept":"Kế toán","type":"Nghỉ việc riêng","from":"Nov 21","to":"Nov 22","days":2,"reason":"Khám sức khỏe","status":"Chờ duyệt"},{"code":"NP-1015","name":"Đỗ Ngọc Sơn","dept":"Hành chính","type":"Nghỉ thai sản","from":"Nov 23","to":"Nov 25","days":3,"reason":"Về quê","status":"Đã duyệt"},{"code":"NP-1016","name":"Bùi Quốc Tuấn","dept":"Sản xuất","type":"Nghỉ phép năm","from":"Nov 25","to":"Nov 28","days":4,"reason":"Đi du lịch","status":"Đã duyệt"},{"code":"NP-1017","name":"Đặng Văn Yến","dept":"Mua hàng","type":"Nghỉ ốm","from":"Nov 27","to":"Nov 27","days":1,"reason":"Chăm con ốm","status":"Đã duyệt"},{"code":"NP-1018","name":"Vũ Hoài Hạnh","dept":"Pháp chế","type":"Nghỉ không lương","from":"Nov 29","to":"Nov 30","days":2,"reason":"Làm thủ tục giấy tờ","status":"Từ chối"},{"code":"NP-1019","name":"Phan Minh Trang","dept":"Kho vận","type":"Nghỉ việc riêng","from":"Dec 1","to":"Dec 3","days":3,"reason":"Việc gia đình","status":"Đã hủy"},{"code":"NP-1020","name":"Huỳnh Đức Loan","dept":"Chăm sóc khách hàng","type":"Nghỉ thai sản","from":"Dec 3","to":"Dec 6","days":4,"reason":"Khám sức khỏe","status":"Chờ duyệt"},{"code":"NP-1021","name":"Hoàng Thu Cường","dept":"Vận hành","type":"Nghỉ phép năm","from":"Dec 5","to":"Dec 5","days":1,"reason":"Về quê","status":"Chờ duyệt"},{"code":"NP-1022","name":"Phạm Thị Trang","dept":"Kỹ thuật","type":"Nghỉ ốm","from":"Dec 7","to":"Dec 8","days":2,"reason":"Đi du lịch","status":"Chờ duyệt"},{"code":"NP-1023","name":"Lê Ngọc Loan","dept":"Marketing","type":"Nghỉ không lương","from":"Dec 9","to":"Dec 11","days":3,"reason":"Chăm con ốm","status":"Đã duyệt"},{"code":"NP-1024","name":"Trần Quốc Cường","dept":"Kinh doanh","type":"Nghỉ việc riêng","from":"Dec 11","to":"Dec 14","days":4,"reason":"Làm thủ tục giấy tờ","status":"Đã duyệt"},{"code":"NP-1025","name":"Nguyễn Văn Hà","dept":"Nhân sự","type":"Nghỉ thai sản","from":"Dec 13","to":"Dec 13","days":1,"reason":"Việc gia đình","status":"Đã duyệt"},{"code":"NP-1026","name":"Hồ Hoài Hải","dept":"Kế toán","type":"Nghỉ phép năm","from":"Dec 15","to":"Dec 16","days":2,"reason":"Khám sức khỏe","status":"Từ chối"},{"code":"NP-1027","name":"Đỗ Minh Khoa","dept":"Hành chính","type":"Nghỉ ốm","from":"Dec 17","to":"Dec 19","days":3,"reason":"Về quê","status":"Đã hủy"},{"code":"NP-1028","name":"Bùi Đức Linh","dept":"Sản xuất","type":"Nghỉ không lương","from":"Dec 19","to":"Dec 22","days":4,"reason":"Đi du lịch","status":"Chờ duyệt"},{"code":"NP-1029","name":"Đặng Thu Hải","dept":"Mua hàng","type":"Nghỉ việc riêng","from":"Dec 21","to":"Dec 21","days":1,"reason":"Chăm con ốm","status":"Chờ duyệt"},{"code":"NP-1030","name":"Vũ Thị Khoa","dept":"Pháp chế","type":"Nghỉ thai sản","from":"Dec 23","to":"Dec 24","days":2,"reason":"Làm thủ tục giấy tờ","status":"Chờ duyệt"},{"code":"NP-1031","name":"Phan Ngọc Linh","dept":"Kho vận","type":"Nghỉ phép năm","from":"Dec 25","to":"Dec 27","days":3,"reason":"Việc gia đình","status":"Đã duyệt"},{"code":"NP-1032","name":"Huỳnh Quốc Mai","dept":"Chăm sóc khách hàng","type":"Nghỉ ốm","from":"Dec 27","to":"Dec 30","days":4,"reason":"Khám sức khỏe","status":"Đã duyệt"},{"code":"NP-1033","name":"Hoàng Văn Phúc","dept":"Vận hành","type":"Nghỉ không lương","from":"Dec 29","to":"Dec 29","days":1,"reason":"Về quê","status":"Đã duyệt"},{"code":"NP-1034","name":"Phạm Hoài Quân","dept":"Kỹ thuật","type":"Nghỉ việc riêng","from":"Dec 31","to":"Jan 1","days":2,"reason":"Đi du lịch","status":"Từ chối"},{"code":"NP-1035","name":"Lê Minh Thảo","dept":"Marketing","type":"Nghỉ thai sản","from":"Jan 2","to":"Jan 4","days":3,"reason":"Chăm con ốm","status":"Đã hủy"},{"code":"NP-1036","name":"Trần Đức Nam","dept":"Kinh doanh","type":"Nghỉ phép năm","from":"Jan 4","to":"Jan 7","days":4,"reason":"Làm thủ tục giấy tờ","status":"Chờ duyệt"}];
+const MON = { Jan: ['01', 2027], Oct: ['10', 2026], Nov: ['11', 2026], Dec: ['12', 2026] };
+const toIso = (s) => { const [m, d] = s.split(' '); return MON[m][1] + '-' + MON[m][0] + '-' + d.padStart(2, '0'); };
+const fmt = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+DATA.forEach((r) => { r.fromIso = toIso(r.from); r.toIso = toIso(r.to); });
+/* Chờ duyệt first (earliest start first), then everything else newest first. */
+DATA.sort((a, b) => ((a.status === 'Chờ duyệt') !== (b.status === 'Chờ duyệt')) ? (a.status === 'Chờ duyệt' ? -1 : 1) : a.status === 'Chờ duyệt' ? a.fromIso.localeCompare(b.fromIso) : b.fromIso.localeCompare(a.fromIso));
+const TONE = { 'Chờ duyệt': 'info', 'Đã duyệt': 'success', 'Từ chối': 'danger', 'Đã hủy': 'neutral' };
+const STATUSES = ['Chờ duyệt', 'Đã duyệt', 'Từ chối', 'Đã hủy'];
+let page = +PARAMS.get('page') || 1, status = PARAMS.get('status') || '', mode = 'loading', rejecting = null;
+$('q').value = PARAMS.get('q') || ''; $('size').value = PARAMS.get('size') || '10'; if (!$('size').value) $('size').value = '10';
+function base() { const q = norm($('q').value.trim()); return DATA.filter((r) => !q || norm(r.name).includes(q) || norm(r.code).includes(q)); }
+function render() {
+  const size = +$('size').value, b = base(), all = b.filter((r) => !status || r.status === status);
+  const pages = Math.max(1, Math.ceil(all.length / size));
+  if (page > pages) page = pages;
+  const rows = all.slice((page - 1) * size, page * size);
+  $('tabs').innerHTML = [['', 'Tất cả', b.length]].concat(STATUSES.map((s) => [s, s, b.filter((r) => r.status === s).length])).map((t) => '<button type="button" aria-pressed="' + (t[0] === status) + '" data-s="' + t[0] + '">' + t[1] + ' ' + t[2] + '</button>').join('');
+  let chips = '';
+  if ($('q').value.trim()) chips += '<span class="chip">Từ khóa: ' + esc($('q').value.trim()) + '<button type="button" data-clear="q" aria-label="Xóa lọc từ khóa">×</button></span>';
+  if (status) chips += '<span class="chip">Trạng thái: ' + status + '<button type="button" data-clear="status" aria-label="Xóa lọc trạng thái">×</button></span>';
+  if (chips) chips += '<button type="button" class="linkbtn" data-clear="all">Xóa tất cả</button>';
+  $('chips').innerHTML = chips;
+  const show = mode === 'data';
+  $('rows').setAttribute('aria-busy', String(mode === 'loading')); $('rows').innerHTML = mode === 'loading' ? skeletonRows(10, 8) : show ? rows.map((r) => '<tr data-code="' + r.code + '"><td>' + r.code + '</td><td>' + r.name + '</td><td>' + r.dept + '</td><td>' + r.type + '</td><td>' + r.reason + '</td><td>' + fmt(r.fromIso) + '</td><td>' + fmt(r.toIso) + '</td><td class="num">' + r.days + '</td><td><span class="badge t-' + TONE[r.status] + '">' + r.status + '</span>' + (r.note ? ' <span class="meta">' + esc(r.note) + '</span>' : '') + '</td><td class="act"><div class="row-actions">' + (r.status === 'Chờ duyệt' ? '<button type="button" class="btn ok" data-action="approve" aria-label="Duyệt đơn ' + r.code + '">Duyệt</button><button type="button" class="btn secondary no" data-action="reject" aria-label="Từ chối đơn ' + r.code + '">Từ chối</button>' : '') + '</div></td></tr>').join('') : '';
+  $('error').hidden = mode !== 'error';
+  const first = mode === 'empty', none = show && !rows.length;
+  $('empty').hidden = !(first || none);
+  $('empty').innerHTML = first ? '<strong>Chưa có đơn nghỉ phép nào</strong><p>Đơn do nhân viên gửi sẽ hiển thị tại đây để bạn duyệt.</p><button type="button" class="btn">Tạo đơn nghỉ</button>' : '<strong>Không có đơn nghỉ nào khớp bộ lọc</strong><p>Thử đổi từ khóa hoặc bỏ bớt bộ lọc.</p><button type="button" class="btn secondary" id="reset" data-clear="all">Xóa bộ lọc</button>';
+  const days = all.reduce((a, r) => a + r.days, 0);
+  $('summary').textContent = show ? all.length + ' đơn · ' + days + ' ngày nghỉ' : '';
+  $('pager').hidden = !show || !all.length;
+  $('range').textContent = all.length ? 'Hiển thị ' + ((page - 1) * size + 1) + '–' + Math.min(page * size, all.length) + ' trên ' + all.length + ' đơn' : '';
+  $('prev').disabled = page <= 1; $('next').disabled = page >= pages;
+  let h = ''; for (let i = 1; i <= pages; i++) h += '<button type="button" class="num"' + (i === page ? ' aria-current="true"' : '') + ' aria-label="Trang ' + i + '">' + i + '</button>';
+  $('nums').innerHTML = h;
+  setUrl({ q: $('q').value.trim(), status, page: page > 1 ? page : '', size: $('size').value !== '10' ? $('size').value : '' });
+}
+function clearF(k) { if (k !== 'status') $('q').value = ''; if (k === 'status' || k === 'all') status = ''; page = 1; render(); }
+document.addEventListener('click', (ev) => {
+  const c = ev.target.closest('[data-clear]'); if (c) return clearF(c.dataset.clear);
+  const t = ev.target.closest('#tabs button'); if (t) { status = t.dataset.s; page = 1; return render(); }
+  const n = ev.target.closest('button.num'); if (n) { page = +n.textContent; return render(); }
+  const b = ev.target.closest('button[data-action]'); if (!b) return;
+  const r = DATA.find((x) => x.code === b.closest('tr').dataset.code);
+  if (b.dataset.action === 'approve') { r.status = 'Đã duyệt'; render(); toast('Đã duyệt đơn ' + r.code + ' của ' + r.name); return; }
+  rejecting = r; $('rejectText').textContent = 'Từ chối đơn ' + r.code + ' của ' + r.name + ' (' + r.days + ' ngày). Nhân viên sẽ thấy lý do này.';
+  $('reason').value = ''; $('reasonErr').hidden = true; $('rejectDlg').showModal(); $('rejectCancel').focus();
+});
+$('rejectCancel').addEventListener('click', () => $('rejectDlg').close());
+$('rejectForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const v = $('reason').value.trim();
+  if (!v) { $('reasonErr').hidden = false; $('reason').setAttribute('aria-invalid', 'true'); $('reason').focus(); return; }
+  rejecting.status = 'Từ chối'; rejecting.note = 'Lý do: ' + v; $('rejectDlg').close(); render(); toast('Đã từ chối đơn ' + rejecting.code + ' của ' + rejecting.name);
+});
+$('prev').addEventListener('click', () => { page--; render(); });
+$('next').addEventListener('click', () => { page++; render(); });
+$('size').addEventListener('change', () => { page = 1; render(); });
+$('retry').addEventListener('click', retry);
+$('q').addEventListener('input', () => { page = 1; render(); });
+render();
+bootState((m) => { mode = m; render(); });
+</script>
+</body>
+</html>

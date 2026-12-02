@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt · ChấmCông Pro</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<aside class="sidebar" data-current="settings.html"></aside>
+<main>
+<header class="page-head">
+  <div>
+    <h1>Cài đặt ca làm việc</h1>
+    <p class="sub">Thiết lập giờ làm việc mặc định cho toàn công ty.</p>
+  </div>
+</header>
+<div id="sstate" class="form-wrap" hidden></div>
+<form id="f" novalidate class="form-wrap">
+  <div id="summary" class="err-summary" role="alert" tabindex="-1" hidden></div>
+  <section class="section" aria-labelledby="h-hours">
+    <h2 id="h-hours">Giờ làm việc</h2>
+    <div class="field">
+      <label class="block" for="shift">Tên ca *</label>
+      <input id="shift" type="text" value="Ca hành chính" required style="width:320px" aria-describedby="e-shift">
+      <p class="err" id="e-shift" hidden></p>
+    </div>
+    <div class="field">
+      <label class="block" for="start">Giờ vào *</label>
+      <input id="start" type="time" value="08:00" required aria-describedby="e-start">
+      <p class="err" id="e-start" hidden></p>
+    </div>
+    <div class="field">
+      <label class="block" for="end">Giờ tan ca *</label>
+      <input id="end" type="time" value="17:00" required aria-describedby="e-end">
+      <p class="err" id="e-end" hidden></p>
+    </div>
+    <div class="field">
+      <label class="block" for="grace">Số phút cho phép đi muộn</label>
+      <input id="grace" type="number" value="5" min="0" max="60" style="width:96px" aria-describedby="h-grace e-grace">
+      <p class="help" id="h-grace">Từ 0 đến 60 phút.</p>
+      <p class="err" id="e-grace" hidden></p>
+    </div>
+  </section>
+  <section class="section" aria-labelledby="h-days">
+    <h2 id="h-days">Ngày làm việc</h2>
+    <fieldset class="field" style="border:0;padding:0;margin:0 0 16px" aria-describedby="e-days">
+      <legend style="font-weight:500;padding:0;margin-bottom:4px">Ngày làm việc trong tuần *</legend>
+      <div class="days" id="days">
+        <label><input type="checkbox" name="day" value="2" checked> Thứ 2</label>
+        <label><input type="checkbox" name="day" value="3" checked> Thứ 3</label>
+        <label><input type="checkbox" name="day" value="4" checked> Thứ 4</label>
+        <label><input type="checkbox" name="day" value="5" checked> Thứ 5</label>
+        <label><input type="checkbox" name="day" value="6" checked> Thứ 6</label>
+        <label><input type="checkbox" name="day" value="7"> Thứ 7</label>
+      </div>
+      <p class="err" id="e-days" hidden></p>
+    </fieldset>
+    <div class="field">
+      <label class="block" for="round">Làm tròn công</label>
+      <select id="round"><option value="none">Không làm tròn</option><option value="15">15 phút</option><option value="30">30 phút</option></select>
+    </div>
+  </section>
+  <div class="actionbar">
+    <span class="unsaved" id="unsaved" hidden>Có thay đổi chưa lưu</span>
+    <span class="saved" id="saved" role="status" style="color:#166534"></span>
+    <button class="btn secondary" type="button" id="cancel">Hủy</button>
+    <button class="btn" type="submit" id="save">Lưu thay đổi</button>
+  </div>
+</form>
+</main>
+<script src="app.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const fields = ['shift', 'start', 'end', 'grace', 'round'];
+const read = () => ({ shift: $('shift').value.trim(), start: $('start').value, end: $('end').value, grace: $('grace').value === '' ? NaN : Number($('grace').value), days: [...document.querySelectorAll('input[name=day]:checked')].map((c) => +c.value), round: $('round').value });
+const snapshot = () => JSON.stringify(read());
+let baseline = snapshot();
+window.savedSettings = null;
+
+const RULES = {
+  shift: (s) => (!s.shift ? 'Nhập tên ca.' : ''),
+  start: (s) => (!s.start ? 'Nhập giờ vào.' : ''),
+  end: (s) => (!s.end ? 'Nhập giờ tan ca.' : s.start && s.end <= s.start ? 'Giờ tan ca phải sau giờ vào.' : ''),
+  grace: (s) => (!Number.isInteger(s.grace) || s.grace < 0 || s.grace > 60 ? 'Số phút cho phép đi muộn từ 0 đến 60.' : ''),
+  days: (s) => (!s.days.length ? 'Chọn ít nhất một ngày làm việc.' : '')
+};
+const FOCUS = { shift: 'shift', start: 'start', end: 'end', grace: 'grace', days: 'days' };
+function show(key, msg) {
+  const e = $('e-' + key); e.textContent = msg; e.hidden = !msg;
+  const inp = key === 'days' ? null : $(key);
+  if (inp) inp.setAttribute('aria-invalid', String(!!msg));
+}
+function validate(keys) {
+  const s = read(), errs = [];
+  keys.forEach((k) => { const m = RULES[k](s); show(k, m); if (m) errs.push([k, m]); });
+  return errs;
+}
+function dirty() { return snapshot() !== baseline; }
+function sync() { $('unsaved').hidden = !dirty(); if (dirty()) $('saved').textContent = ''; }
+
+['shift', 'start', 'end', 'grace'].forEach((k) => $(k).addEventListener('blur', () => validate([k])));
+document.querySelectorAll('input[name=day]').forEach((c) => c.addEventListener('change', () => validate(['days'])));
+$('f').addEventListener('input', sync); $('f').addEventListener('change', sync);
+
+$('f').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const errs = validate(Object.keys(RULES));
+  const box = $('summary');
+  if (errs.length) {
+    box.hidden = errs.length < 3;
+    if (errs.length >= 3) box.innerHTML = 'Có ' + errs.length + ' lỗi cần sửa:<ul>' + errs.map((e) => '<li><a href="#' + (e[0] === 'days' ? 'days' : e[0]) + '" data-f="' + e[0] + '">' + e[1] + '</a></li>').join('') + '</ul>';
+    const first = errs[0][0];
+    (first === 'days' ? document.querySelector('input[name=day]') : $(first)).focus();
+    return;
+  }
+  box.hidden = true;
+  const s = read();
+  window.savedSettings = s;
+  baseline = snapshot(); sync();
+  const btn = $('save'); btn.disabled = true; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Đang lưu';
+  $('saved').textContent = 'Đã lưu cài đặt';
+  EAUI.toast('Đã lưu cài đặt ca "' + s.shift + '"');
+  setTimeout(() => { btn.disabled = false; btn.textContent = 'Lưu thay đổi'; }, 400);
+});
+$('summary').addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[data-f]'); if (!a) return;
+  ev.preventDefault();
+  (a.dataset.f === 'days' ? document.querySelector('input[name=day]') : $(a.dataset.f)).focus();
+});
+$('cancel').addEventListener('click', async () => {
+  if (!dirty()) return;
+  const ok = await EAUI.dialog({ title: 'Bỏ các thay đổi chưa lưu?', body: 'Cài đặt ca "' + (read().shift || 'đang sửa') + '" sẽ trở về giá trị đã lưu gần nhất.', confirm: 'Bỏ thay đổi', danger: true });
+  if (!ok) return;
+  const b = JSON.parse(baseline);
+  $('shift').value = b.shift; $('start').value = b.start; $('end').value = b.end; $('grace').value = Number.isNaN(b.grace) || b.grace === null ? '' : b.grace; $('round').value = b.round;
+  document.querySelectorAll('input[name=day]').forEach((c) => (c.checked = b.days.includes(+c.value)));
+  Object.keys(RULES).forEach((k) => show(k, '')); $('summary').hidden = true; sync();
+});
+window.addEventListener('beforeunload', (ev) => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
+document.querySelector('.sidebar').addEventListener('click', async (ev) => {
+  const a = ev.target.closest('a[href]'); if (!a || !dirty()) return;
+  ev.preventDefault();
+  const ok = await EAUI.dialog({ title: 'Rời trang mà chưa lưu?', body: 'Các thay đổi trong cài đặt ca làm việc sẽ bị mất.', confirm: 'Rời trang', danger: true });
+  if (ok) { baseline = snapshot(); location.href = a.href; }
+});
+
+(function () {
+  const st = EAUI.urlState(), f = $('f'), box = $('sstate');
+  if (st === 'loading' || st === 'error') {
+    f.hidden = true; box.hidden = false;
+    if (st === 'loading') { box.setAttribute('aria-busy', 'true'); box.innerHTML = '<div class="section" aria-hidden="true"><span class="sk" style="width:30%;height:16px"></span><br><span class="sk" style="width:60%;height:32px"></span><br><span class="sk" style="width:40%;height:32px"></span><br><span class="sk" style="width:40%;height:32px"></span></div>'; }
+    else {
+      box.innerHTML = '<div class="alert" role="alert"><span>Không tải được cài đặt ca làm việc. Kiểm tra kết nối và thử lại.</span><button type="button" class="btn secondary" id="retry">Thử lại</button></div>';
+      box.addEventListener('click', (ev) => { if (ev.target.id === 'retry') { history.replaceState(null, '', location.pathname); box.hidden = true; f.hidden = false; } });
+    }
+  } else if (st === 'empty') {
+    box.hidden = false; box.setAttribute('role', 'status');
+    box.innerHTML = '<div class="section"><h2>Chưa có cài đặt ca làm việc</h2><p class="help">Nhập giờ làm việc mặc định bên dưới rồi chọn Lưu thay đổi.</p><button type="button" class="btn" id="start-setup">Nhập cài đặt ca</button></div>';
+    box.addEventListener('click', (ev) => { if (ev.target.id === 'start-setup') $('shift').focus(); });
+  }
+})();
+</script>
+</body>
+</html>

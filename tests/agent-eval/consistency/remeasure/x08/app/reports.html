@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo · ChấmCông Pro</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<aside id="sidebar"></aside>
+<main>
+<header class="page-head">
+  <div>
+    <h1>Báo cáo chấm công tháng <span id="mlabel">10/2026</span></h1>
+    <p class="sub">Tổng hợp theo phòng ban</p>
+  </div>
+</header>
+<div class="presets">
+  <select id="month" aria-label="Tháng"><option value="10">Tháng 10</option><option value="9">Tháng 9</option><option value="8">Tháng 8</option></select>
+  <select id="year" aria-label="Năm"><option>2026</option><option>2025</option></select>
+</div>
+<p class="basis" id="basis"></p>
+<section class="kpis" aria-label="Tổng quan" id="kpis">
+  <div class="card kpi"><div class="lbl">Tỷ lệ chuyên cần</div><div class="val" id="k1">0</div><div class="delta" id="d1"></div></div>
+  <div class="card kpi"><div class="lbl">Ngày công chuẩn</div><div class="val" id="k2">22</div><div class="delta" id="d2"></div></div>
+  <div class="card kpi"><div class="lbl">Giờ làm thêm</div><div class="val" id="k3">0</div><div class="delta" id="d3"></div></div>
+  <div class="card kpi"><div class="lbl">Lượt đi muộn</div><div class="val" id="k4">0</div><div class="delta" id="d4"></div></div>
+</section>
+<section class="card" aria-label="Biểu đồ" id="chart">
+  <h2>Tỷ lệ chuyên cần theo phòng ban (%)</h2>
+  <div class="hbars" id="bars" role="img" aria-label="Tỷ lệ chuyên cần theo phòng ban"></div>
+  <div class="axis"><span></span><div><span>80%</span><span>90%</span><span>100%</span></div><span></span></div>
+</section>
+<div style="height:16px"></div>
+<section class="card flush" aria-label="Bảng tổng hợp">
+  <div class="tablewrap"><table data-total-rows="12">
+    <thead><tr><th>Phòng ban</th><th class="num">Nhân sự</th><th class="num">Ngày công</th><th class="num">Đi muộn</th><th class="num">Vắng</th><th class="num">Nghỉ phép</th><th class="num">Làm thêm (giờ)</th><th class="num">Chuyên cần</th></tr></thead>
+    <tbody id="rows"></tbody>
+    <tfoot id="foot"></tfoot>
+  </table></div>
+  <div id="state" hidden></div>
+  <div id="pager"></div>
+</section>
+</main>
+<script src="app.js"></script>
+<script>
+App.shell('reports.html');
+const DEPTS = [{"d":"Kế toán","hc":4,"i":0},{"d":"Nhân sự","hc":4,"i":1},{"d":"Kinh doanh","hc":4,"i":2},{"d":"Marketing","hc":4,"i":3},{"d":"Kỹ thuật","hc":4,"i":4},{"d":"Vận hành","hc":4,"i":5},{"d":"Chăm sóc khách hàng","hc":4,"i":6},{"d":"Kho vận","hc":4,"i":7},{"d":"Pháp chế","hc":4,"i":8},{"d":"Mua hàng","hc":4,"i":9},{"d":"Sản xuất","hc":4,"i":10},{"d":"Hành chính","hc":4,"i":11}];
+const $ = (id) => document.getElementById(id);
+const pc = (n, d) => n.toFixed(d == null ? 1 : d).replace('.', ',');
+function stats(m) {
+  return DEPTS.map((d) => {
+    const days = d.hc * (22 - (d.i + m) % 3), l = (d.i * 3 + m) % 9, v = (d.i + m) % 4, p = (d.i * 2 + m) % 5, o = (d.i * 7 + m * 3) % 40 + 4;
+    return { d: d.d, hc: d.hc, days, l, v, p, o, rate: 100 - (l + v * 2) * 0.6 };
+  });
+}
+const sum = (a, k) => a.reduce((s, x) => s + x[k], 0);
+const avg = (a) => a.reduce((s, x) => s + x.rate, 0) / a.length;
+const sign = (n, unit, d) => (n > 0 ? '+' : n < 0 ? '−' : '') + pc(Math.abs(n), d) + unit;
+function render() {
+  const m = +$('month').value, y = $('year').value, cur = stats(m);
+  $('mlabel').textContent = m + '/' + y;
+  document.title = 'Báo cáo ' + m + '/' + y + ' · ChấmCông Pro';
+  $('basis').textContent = 'Cơ sở: ngày công chuẩn 22 ngày/tháng; chuyên cần = 100% − 0,6 × (lượt đi muộn + 2 × lượt vắng). Cập nhật 30/11/2026 16:30.';
+  const pm = m - 1 || 12, prev = stats(pm), vs = ' so với tháng ' + pm;
+  const st = App.state(), ok = !['error', 'empty', 'loading'].includes(st);
+  $('kpis').hidden = !ok; $('chart').hidden = !ok;
+  $('k1').textContent = pc(avg(cur)) + '%'; $('d1').textContent = sign(avg(cur) - avg(prev), ' điểm %') + vs;
+  $('d2').textContent = '— (không có kỳ so sánh)';
+  $('k3').textContent = sum(cur, 'o'); $('d3').textContent = sign(sum(cur, 'o') - sum(prev, 'o'), '', 0) + ' giờ' + vs;
+  $('k4').textContent = sum(cur, 'l'); $('d4').textContent = sign(sum(cur, 'l') - sum(prev, 'l'), '', 0) + ' lượt' + vs;
+  $('bars').innerHTML = cur.map((x) => '<span>' + x.d + '</span><div class="track"><span style="width:' + Math.max(0, (x.rate - 80) * 5) + '%"></span></div><span class="v">' + pc(x.rate) + '%</span>').join('');
+  region.render();
+}
+const region = App.region({
+  tbody: $('rows'), cols: 8, noun: 'phòng ban',
+  firstTitle: 'Chưa có dữ liệu chấm công', firstText: 'Báo cáo sẽ có số liệu khi tháng này có bản ghi chấm công.', firstAction: 'Tải lại', firstHandler: () => location.reload(),
+  noneTitle: 'Không có dữ liệu', clear: () => {},
+  total: () => DEPTS.length,
+  filtered: () => stats(+$('month').value),
+  rowHtml: (x) => '<tr><td>' + x.d + '</td><td class="num">' + x.hc + '</td><td class="num">' + x.days + '</td><td class="num">' + x.l + '</td><td class="num">' + x.v + '</td><td class="num">' + x.p + '</td><td class="num">' + x.o + '</td><td class="num">' + pc(x.rate) + '%</td></tr>',
+  after(mode) {
+    // totals cover every department, so the pager must not hide rows from the sum
+    const all = stats(+$('month').value);
+    $('foot').innerHTML = mode === 'ok' ? '<tr><td>Tổng cộng</td><td class="num">' + sum(all, 'hc') + '</td><td class="num">' + sum(all, 'days') + '</td><td class="num">' + sum(all, 'l') + '</td><td class="num">' + sum(all, 'v') + '</td><td class="num">' + sum(all, 'p') + '</td><td class="num">' + sum(all, 'o') + '</td><td class="num">' + pc(avg(all)) + '%</td></tr>' : '';
+    $('kpis').hidden = $('chart').hidden = mode !== 'ok'; $('pager').hidden = true;
+  }
+});
+$('month').addEventListener('change', render); $('year').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>

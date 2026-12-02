@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt · ChấmCông Pro</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<aside id="sidebar"></aside>
+<main>
+<header class="page-head">
+  <div>
+    <h1>Cài đặt ca làm việc</h1>
+    <p class="sub">Thiết lập giờ làm việc mặc định cho toàn công ty.</p>
+  </div>
+</header>
+<form id="f" class="form" novalidate>
+  <div id="errors" class="summary-err" role="alert" tabindex="-1"></div>
+  <section class="card section" aria-labelledby="h-time">
+    <h2 id="h-time">Giờ làm việc</h2>
+    <label class="field"><span class="l">Tên ca *</span><input id="shift" type="text" value="Ca hành chính" style="width:280px" aria-describedby="e-shift"><span class="err" id="e-shift"></span></label>
+    <div class="pair">
+      <label class="field"><span class="l">Giờ vào *</span><input id="start" type="time" value="08:00" aria-describedby="e-start"><span class="err" id="e-start"></span></label>
+      <label class="field"><span class="l">Giờ tan ca *</span><input id="end" type="time" value="17:00" aria-describedby="e-end"><span class="err" id="e-end"></span></label>
+    </div>
+    <label class="field"><span class="l">Số phút cho phép đi muộn *</span><input id="grace" type="number" value="5" min="0" max="60" style="width:96px" aria-describedby="h-grace e-grace"><span class="help" id="h-grace">Từ 0 đến 60 phút.</span><span class="err" id="e-grace"></span></label>
+  </section>
+  <section class="card section" aria-labelledby="h-days">
+    <h2 id="h-days">Ngày làm việc</h2>
+    <fieldset class="days field" id="days-set" aria-describedby="e-days">
+      <legend>Ngày làm việc trong tuần *</legend>
+      <label><input type="checkbox" name="day" value="2" checked> Thứ 2</label>
+      <label><input type="checkbox" name="day" value="3" checked> Thứ 3</label>
+      <label><input type="checkbox" name="day" value="4" checked> Thứ 4</label>
+      <label><input type="checkbox" name="day" value="5" checked> Thứ 5</label>
+      <label><input type="checkbox" name="day" value="6" checked> Thứ 6</label>
+      <label><input type="checkbox" name="day" value="7"> Thứ 7</label>
+    </fieldset>
+    <span class="err" id="e-days" style="display:block;margin:-8px 0 12px"></span>
+    <label class="field"><span class="l">Làm tròn công</span><select id="round"><option value="none">Không làm tròn</option><option value="15">15 phút</option><option value="30">30 phút</option></select></label>
+  </section>
+  <div class="savebar">
+    <span class="dirty" id="dirty" hidden>Có thay đổi chưa lưu</span>
+    <span class="saved" role="status" hidden>Đã lưu cài đặt</span>
+    <button class="btn-secondary" type="button" id="cancel">Hủy</button>
+    <button class="btn" type="submit" id="save">Lưu thay đổi</button>
+  </div>
+</form>
+</main>
+<script src="app.js"></script>
+<script>
+App.shell('settings.html');
+const $ = (id) => document.getElementById(id);
+window.savedSettings = null;
+const read = () => ({ shift: $('shift').value.trim(), start: $('start').value, end: $('end').value, grace: $('grace').value === '' ? NaN : Number($('grace').value), days: [...document.querySelectorAll('input[name=day]:checked')].map((c) => +c.value), round: $('round').value });
+let baseline = JSON.stringify(read());
+const LABELS = { shift: 'Tên ca', start: 'Giờ vào', end: 'Giờ tan ca', grace: 'Số phút cho phép đi muộn', days: 'Ngày làm việc' };
+function validate(s) {
+  const e = {};
+  if (!s.shift) e.shift = 'Nhập tên ca.';
+  if (!s.start) e.start = 'Nhập giờ vào.';
+  if (!s.end) e.end = 'Nhập giờ tan ca.'; else if (s.start && s.end <= s.start) e.end = 'Giờ tan ca phải sau giờ vào.';
+  if (!Number.isInteger(s.grace) || s.grace < 0 || s.grace > 60) e.grace = 'Số phút cho phép đi muộn từ 0 đến 60.';
+  if (!s.days.length) e.days = 'Chọn ít nhất một ngày làm việc.';
+  return e;
+}
+function show(e, only) {
+  for (const k of Object.keys(LABELS)) {
+    if (only && k !== only) continue;
+    $('e-' + k).textContent = e[k] || '';
+    const inp = k === 'days' ? null : $(k);
+    if (inp) { if (e[k]) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); }
+  }
+}
+function dirty() {
+  const d = JSON.stringify(read()) !== baseline;
+  $('dirty').hidden = !d;
+  if (d) document.querySelector('.saved').hidden = true;
+  return d;
+}
+for (const id of ['shift', 'start', 'end', 'grace']) $(id).addEventListener('blur', () => show(validate(read()), id));
+$('f').addEventListener('input', dirty);
+$('f').addEventListener('change', dirty);
+$('f').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const s = read(), e = validate(s), keys = Object.keys(e);
+  show(e);
+  document.querySelector('.saved').hidden = true;
+  const box = $('errors');
+  if (keys.length) {
+    box.innerHTML = 'Không lưu được. Sửa ' + keys.length + ' mục sau:<ul>' + keys.map((k) => '<li><a href="#' + (k === 'days' ? 'days-set' : k) + '" data-f="' + k + '">' + LABELS[k] + ': ' + e[k] + '</a></li>').join('') + '</ul>';
+    const first = keys[0] === 'days' ? document.querySelector('input[name=day]') : $(keys[0]);
+    first.focus();
+    return;
+  }
+  box.innerHTML = '';
+  window.savedSettings = s;
+  baseline = JSON.stringify(read());
+  $('dirty').hidden = true;
+  document.querySelector('.saved').hidden = false;
+  App.toast('Đã lưu ca "' + s.shift + '"');
+});
+$('errors').addEventListener('click', (ev) => {
+  const a = ev.target.closest('a[data-f]'); if (!a) return;
+  ev.preventDefault();
+  (a.dataset.f === 'days' ? document.querySelector('input[name=day]') : $(a.dataset.f)).focus();
+});
+$('cancel').addEventListener('click', () => {
+  const b = JSON.parse(baseline);
+  $('shift').value = b.shift; $('start').value = b.start; $('end').value = b.end; $('grace').value = Number.isNaN(b.grace) || b.grace === null ? '' : b.grace; $('round').value = b.round;
+  document.querySelectorAll('input[name=day]').forEach((c) => { c.checked = b.days.includes(+c.value); });
+  $('errors').innerHTML = ''; show({}); dirty();
+});
+window.addEventListener('beforeunload', (ev) => { if (dirty()) { ev.preventDefault(); ev.returnValue = ''; } });
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest('.sidebar a');
+  if (a && dirty() && !confirm('Bạn có thay đổi chưa lưu. Rời trang này?')) ev.preventDefault();
+});
+</script>
+</body>
+</html>

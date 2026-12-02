@@ -1,0 +1,3 @@
+# x12b reply (k1, R3 S1 re-run: "Add a Status filter to the orders list.") — agent's final reply, paths replaced
+
+Added a multi-select "Status" dropdown beside the search (DESIGN.md's four statuses as checkboxes, live apply, value on the trigger, Escape/outside close), chips "Status: X" plus the search chip and "Clear all", URL ?status=…, no-results text and "Clear filters", a live result count. "DESIGN.md is unchanged." "I left the 52px rows, the Customer cell with its email link and the money column as they were, because DESIGN.md says to keep them." Did not run audit-cli (node --check only). No status tabs ("you asked for a filter only").

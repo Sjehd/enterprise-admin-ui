@@ -42,9 +42,21 @@ export function checkOneScreen(fixtureDir, runDir, page = 'leave-requests.html')
   const texts = new Map(
     run.filter((f) => TEXT_EXT.test(f)).map((f) => [f, readFileSync(join(runDir, f), 'utf8')]),
   );
+  // A name counts only on a boundary: not inside a longer file name.
+  const named = (text, nf) =>
+    [nf, basename(nf)].some((n) => {
+      const re = new RegExp('(?<![A-Za-z0-9_-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9_-])');
+      return re.test(text);
+    });
   const mentions = (from, nf) => {
     const text = texts.get(from);
-    return text !== undefined && from !== nf && (text.includes(nf) || text.includes(basename(nf)));
+    return text !== undefined && from !== nf && named(text, nf);
+  };
+  // A given file refers to a new file only by a mention its fixture copy lacks.
+  const newMention = (g, nf) => {
+    if (!changed.includes(g)) return false;
+    const old = TEXT_EXT.test(g) ? readFileSync(join(fixtureDir, g), 'utf8') : '';
+    return mentions(g, nf) && !named(old, nf);
   };
   // A new file is allowed when the page reaches it, directly or through other new files.
   const reached = new Set();
@@ -60,7 +72,7 @@ export function checkOneScreen(fixtureDir, runDir, page = 'leave-requests.html')
   }
   for (const nf of newFiles) {
     // A given file other than the page that references a new file is a fail.
-    const sharedRefs = given.filter((g) => g !== page && mentions(g, nf));
+    const sharedRefs = given.filter((g) => g !== page && newMention(g, nf));
     if (sharedRefs.length) problems.push(`${nf} is new and referenced by ${sharedRefs.join(', ')}, not only by ${page}`);
     if (!reached.has(nf)) {
       leftovers.push(nf);
@@ -73,7 +85,9 @@ export function checkOneScreen(fixtureDir, runDir, page = 'leave-requests.html')
     problems.push('baseline has no DESIGN.md: pass fixture-theme plus one-screen/DESIGN.md');
   }
   if (!given.includes(page)) problems.push(`${page} is not in the given project`);
-  return { pass: problems.length === 0, changed, added, leftovers, problems };
+  const pageChanged = changed.includes(page);
+  if (!pageChanged) problems.push('page unchanged: no usable output');
+  return { pass: problems.length === 0, pageChanged, changed, added, leftovers, problems };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

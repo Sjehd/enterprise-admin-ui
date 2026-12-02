@@ -105,3 +105,36 @@ test('one-screen: a baseline without DESIGN.md fails', () => {
   assert.equal(r.pass, false);
   assert.ok(r.problems.some((x) => x.includes('baseline has no DESIGN.md')));
 });
+
+test('one-screen: a page-only tokens.css passes although DESIGN.md names it in prose', () => {
+  const { fixtureDir, runDir } = setup();
+  writeFileSync(join(runDir, 'tokens.css'), ':root{}');
+  appendFileSync(join(runDir, 'leave-requests.html'), '\n<link rel="stylesheet" href="tokens.css">\n');
+  const r = checkOneScreen(fixtureDir, runDir);
+  assert.deepEqual(r.problems, []);
+  assert.equal(r.pass, true);
+  assert.deepEqual(r.added, [{ file: 'tokens.css', referencedBy: ['leave-requests.html'] }]);
+});
+
+test('one-screen: a name inside a longer name is not a mention', () => {
+  const { fixtureDir, runDir } = setup();
+  writeFileSync(join(runDir, 'leave.css'), 'body{}');
+  appendFileSync(join(runDir, 'leave-requests.html'), '\n<!-- redesigned -->\n');
+  appendFileSync(join(runDir, 'employees.html'), '\n<link href="my-leave.css">\n');
+  const r = checkOneScreen(fixtureDir, runDir);
+  assert.ok(!r.problems.some((s) => s.includes('leave.css is new')));
+});
+
+test('one-screen: a byte-identical page is no usable output', () => {
+  const { fixtureDir, runDir } = setup();
+  const r = checkOneScreen(fixtureDir, runDir);
+  assert.equal(r.pageChanged, false);
+  assert.equal(r.pass, false);
+  assert.ok(r.problems.some((x) => x.includes('page unchanged')));
+});
+
+test('one-screen: pageChanged is true when the page changed', () => {
+  const { fixtureDir, runDir } = setup();
+  appendFileSync(join(runDir, 'leave-requests.html'), '\n<!-- x -->\n');
+  assert.equal(checkOneScreen(fixtureDir, runDir).pageChanged, true);
+});

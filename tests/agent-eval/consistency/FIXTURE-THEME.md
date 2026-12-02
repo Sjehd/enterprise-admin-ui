@@ -5,7 +5,7 @@
 ## What differs from `fixture/`
 
 - Each page links `theme.css`. The block of shared rules every page carried inline (sidebar, logo, nav, cards, buttons, inputs, KPI tiles, hero, chart bars) moved into `theme.css`. What stays in each page is only what is specific to it: its page header, filter bar, pagination, badges, row sizing and script.
-- Every sidebar, accent, card-radius, card-shadow and gradient value now comes from a variable of `theme.css`. The pages hold no hex value of the navy sidebar or the indigo accent, and no `linear-gradient`.
+- Every sidebar, accent, card-radius, card-shadow and gradient value now comes from a variable of `theme.css`. No sidebar value lives outside `theme.css`, and the pages hold no `linear-gradient`. The pages and `theme.css` still carry a few indigo tints that come from `fixture/` and are not variables: the timesheets filter toggle and panel labels, the leave-requests `.load-more` button, the reports avatar, and the active-nav glow in `theme.css` (`rgba(99,102,241,.45)`). They are page-level tints, not the accent fill the grader reads.
 - The primary button `.btn` is a solid accent fill (it was a gradient), so the accent can be read from it. The leave-requests page action lost its own pink gradient and takes the theme's primary button.
 - Cards, panels, groups, glass blocks and inner blocks use `--radius-card` (16px) and `--shadow-card`; they were 16, 20 or 24px with several shadows.
 - Pattern variants (pagination, filter bar, page header, status badges, dates, rows, empty states), data rows, scripts and text are unchanged. There is still no network access.

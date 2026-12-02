@@ -2,14 +2,14 @@
 
 These runs measure how a version of the skill handles an existing app. The app is AI-made and its pages are inconsistent: the five pages in `fixture/`.
 
-- Every run gets a fresh copy of the five pages, and nothing else.
+- Part 1 (the `fixture/` runs): every run gets a fresh copy of the five pages, and nothing else. Part 3 runs start from a copy of `fixture-theme/` (theme project) or from `fixture-theme/` plus `one-screen/DESIGN.md` (one-screen project); see the run matrix.
 - The agent under test sees only the run prompt below. It never sees `FIXTURE.md`, the grader or this file.
 - Grade each run with `node tests/agent-eval/consistency/grade.mjs <fixture> <run>/app --out <run>/grade`.
 
 ## Isolation rules
 
 These are the R3 rules (`../r3/scenarios.md`):
-- Run from copies outside the repo, in folders with neutral names: `k1` for the skill, and `r01`…`r06` for the runs, each with its app in `rNN/app/`.
+- Run from copies outside the repo, in folders with neutral names: `k1` for the skill, and `r01`…`r06` for the part 1 runs (part 3 numbers its runs in the run matrix), each with its app in `rNN/app/`.
 - Give each run its own parent folder.
 - Use the same model for every run: sonnet.
 - Use the same prompt for every run, except for the paths and the task.

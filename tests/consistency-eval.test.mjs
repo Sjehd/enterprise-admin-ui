@@ -560,6 +560,8 @@ test('grader: chips as buttons, links and role=tab give the same filter bar', as
   assert.deepEqual(buttons.filterBar, { search: 'left', status: 'chips', others: 'none' });
   assert.deepEqual(links.filterBar, buttons.filterBar);
   assert.deepEqual(tabs.filterBar, { search: 'left', status: 'tabs', others: 'none' });
+  const agreed = consistency({ 'a.html': { ...buttons, pagination: null }, 'b.html': { ...links }, 'c.html': { ...tabs } });
+  assert.equal(agreed.patterns.filterBar.consistent, true, 'chips as buttons, links and role=tab agree');
 });
 
 test('grader: range text anywhere in the table container, English or Vietnamese', async () => {
@@ -786,6 +788,8 @@ test('fix 6: a real inconsistency on a shared sub-feature still counts', () => {
   assert.equal(c.patterns.filterBar.consistent, false);
   c = consistency({ 'a.html': f('left', 'tabs'), 'b.html': f('left', 'select') });
   assert.equal(c.patterns.filterBar.consistent, false);
+  c = consistency({ 'a.html': f('left', 'tabs'), 'b.html': f('left', 'chips') });
+  assert.equal(c.patterns.filterBar.consistent, true);
   // status badge: not counted when no two pages share a status
   c = consistency({ 'a.html': { ...n, statusBadge: { A: '#ffffff' } }, 'b.html': { ...n, statusBadge: { B: '#000000' } } });
   assert.equal(c.patterns.statusBadge.counted, false);

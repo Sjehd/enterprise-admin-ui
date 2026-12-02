@@ -592,7 +592,9 @@ function agree(pattern, a, b) {
     return a.tag === b.tag && a.fontSize === b.fontSize && a.breadcrumb === b.breadcrumb && (a.action === 'none' || b.action === 'none' || a.action === b.action);
   }
   if (pattern === 'filterBar') {
-    return ['search', 'status', 'others'].every((k) => a[k] === 'none' || b[k] === 'none' || a[k] === b[k]);
+    // tabs and chips are one kind of status control: the markup differs, the design does not
+    const kind = (k, v) => (k === 'status' && v === 'tabs' ? 'chips' : v);
+    return ['search', 'status', 'others'].every((k) => a[k] === 'none' || b[k] === 'none' || kind(k, a[k]) === kind(k, b[k]));
   }
   return JSON.stringify(a) === JSON.stringify(b);
 }

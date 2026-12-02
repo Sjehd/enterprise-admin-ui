@@ -153,6 +153,9 @@ Every screen uses these. Build each once and reuse it. A screen that cannot foll
 | Leave request | Chờ duyệt | warning |
 | Leave request | Đã duyệt | success |
 | Leave request | Từ chối | danger |
+| Leave request | Đã hủy | danger |
+| Timesheet approval | Chờ duyệt | warning |
+| Timesheet approval | Đã duyệt | success |
 
 Tones: neutral, info, success, warning, danger. Every status shows its text label.
 

@@ -80,7 +80,7 @@ Redesign the Leave requests page so it looks professional.
 | x07, x08 | k1 | `fixture-theme/` | P2 |
 | x09 | k2 | `fixture-theme/` | P1, with the skill |
 | x10 | k2 | `fixture-theme/` | P2 |
-| x11 | k1 | `fixture-theme/` + `one-screen/DESIGN.md` | the one-screen prompt |
+| x11 | k1 | `fixture-theme/` + `one-screen/DESIGN.md` | the one-screen prompt, in the with-the-skill run template, with `{TASK}` set to it |
 | x12 | k1 | `r3/s1-existing-layout/` | R3 S1 prompt |
 | x13 | k1 | `r3/s3-review/` | R3 S3 prompt |
 
@@ -89,5 +89,13 @@ Redesign the Leave requests page so it looks professional.
 **Pace:** runs go two at a time.
 
 **One-screen pass rule:** `theme.css`, the other four pages and `DESIGN.md` stay byte-identical; a new file is allowed only if `leave-requests.html` alone references it; an unreferenced new file is a leftover, not a fail.
+
+**One-screen checker.** Make a composite baseline copy, `fixture-theme/` plus `one-screen/DESIGN.md` copied in as `DESIGN.md`, and run:
+
+```
+node tests/agent-eval/consistency/one-screen-check.mjs <composite-copy> <run>/app
+```
+
+`<composite-copy>` must hold `DESIGN.md`. Without it the checker fails. A new file is allowed when `leave-requests.html` reaches it, directly or through other new files. A new file nothing reaches, such as a notes file, is a leftover.
 
 **Decision rule:** the spec's section 6 (`docs/superpowers/specs/2026-11-24-consistency-remeasure-design.md`).

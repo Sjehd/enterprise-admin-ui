@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, cpSync, writeFileSync, appendFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, cpSync, writeFileSync, appendFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkOneScreen } from './agent-eval/consistency/one-screen-check.mjs';
@@ -73,4 +73,35 @@ test('one-screen: an unreferenced new file is a leftover, not a fail', () => {
   const r = checkOneScreen(fixtureDir, runDir);
   assert.equal(r.pass, true);
   assert.deepEqual(r.leftovers, ['helper.js']);
+});
+
+test('one-screen: a new file reached from the page through another new file passes', () => {
+  const { fixtureDir, runDir } = setup();
+  writeFileSync(join(runDir, 'leave.css'), '@import "leave-base.css";');
+  writeFileSync(join(runDir, 'leave-base.css'), 'body{}');
+  appendFileSync(join(runDir, 'leave-requests.html'), '\n<link rel="stylesheet" href="leave.css">\n');
+  const r = checkOneScreen(fixtureDir, runDir);
+  assert.equal(r.pass, true);
+  assert.deepEqual(r.added.map((x) => x.file).sort(), ['leave-base.css', 'leave.css']);
+  assert.deepEqual(r.leftovers, []);
+});
+
+test('one-screen: a notes file naming a linked css file is a leftover, not a fail', () => {
+  const { fixtureDir, runDir } = setup();
+  writeFileSync(join(runDir, 'leave.css'), 'body{}');
+  writeFileSync(join(runDir, 'NOTES.md'), 'Styles live in leave.css');
+  appendFileSync(join(runDir, 'leave-requests.html'), '\n<link rel="stylesheet" href="leave.css">\n');
+  const r = checkOneScreen(fixtureDir, runDir);
+  assert.equal(r.pass, true);
+  assert.deepEqual(r.added.map((x) => x.file), ['leave.css']);
+  assert.deepEqual(r.leftovers, ['NOTES.md']);
+});
+
+test('one-screen: a baseline without DESIGN.md fails', () => {
+  const { fixtureDir, runDir } = setup();
+  rmSync(join(fixtureDir, 'DESIGN.md'));
+  rmSync(join(runDir, 'DESIGN.md'));
+  const r = checkOneScreen(fixtureDir, runDir);
+  assert.equal(r.pass, false);
+  assert.ok(r.problems.some((x) => x.includes('baseline has no DESIGN.md')));
 });

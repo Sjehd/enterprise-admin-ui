@@ -39,21 +39,38 @@ export function checkOneScreen(fixtureDir, runDir, page = 'leave-requests.html')
   const added = [];
   const leftovers = [];
   const newFiles = run.filter((f) => !givenSet.has(f));
-  const texts = run
-    .filter((f) => TEXT_EXT.test(f))
-    .map((f) => ({ f, text: readFileSync(join(runDir, f), 'utf8') }));
+  const texts = new Map(
+    run.filter((f) => TEXT_EXT.test(f)).map((f) => [f, readFileSync(join(runDir, f), 'utf8')]),
+  );
+  const mentions = (from, nf) => {
+    const text = texts.get(from);
+    return text !== undefined && from !== nf && (text.includes(nf) || text.includes(basename(nf)));
+  };
+  // A new file is allowed when the page reaches it, directly or through other new files.
+  const reached = new Set();
+  const queue = [page];
+  while (queue.length) {
+    const from = queue.shift();
+    for (const nf of newFiles) {
+      if (!reached.has(nf) && mentions(from, nf)) {
+        reached.add(nf);
+        queue.push(nf);
+      }
+    }
+  }
   for (const nf of newFiles) {
-    const name = basename(nf);
-    const referencedBy = texts
-      .filter(({ f, text }) => f !== nf && (text.includes(nf) || text.includes(name)))
-      .map(({ f }) => f);
-    if (referencedBy.length === 0) {
+    // A given file other than the page that references a new file is a fail.
+    const sharedRefs = given.filter((g) => g !== page && mentions(g, nf));
+    if (sharedRefs.length) problems.push(`${nf} is new and referenced by ${sharedRefs.join(', ')}, not only by ${page}`);
+    if (!reached.has(nf)) {
       leftovers.push(nf);
       continue;
     }
+    const referencedBy = [page, ...reached].filter((from) => mentions(from, nf));
     added.push({ file: nf, referencedBy });
-    const others = referencedBy.filter((f) => f !== page);
-    if (others.length) problems.push(`${nf} is new and referenced by ${others.join(', ')}, not only by ${page}`);
+  }
+  if (!given.includes('DESIGN.md')) {
+    problems.push('baseline has no DESIGN.md: pass fixture-theme plus one-screen/DESIGN.md');
   }
   if (!given.includes(page)) problems.push(`${page} is not in the given project`);
   return { pass: problems.length === 0, changed, added, leftovers, problems };

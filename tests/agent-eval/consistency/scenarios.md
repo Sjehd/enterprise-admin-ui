@@ -49,3 +49,45 @@ The released skill is `main` at `bc0a566`, taken with `git archive bc0a566 skill
 | r06 | none | P2 |
 
 A run that produces no usable output is re-run once, and both attempts are recorded.
+
+## Part 3 (re-measurement)
+
+Runs are made as in part 1, with the same prompt templates, P1 and P2 verbatim, and model sonnet.
+
+**Skill copies.** `k1` and `k2` are two copies of the skill, each extracted with `git archive` to a folder with `SKILL.md` at its root. Which commit each one is recorded in the report only.
+
+**Run root.** `%TEMP%\eaui-p3\`, with one parent folder per run (`xNN/`), each with its project in `xNN/app/`.
+
+**One-screen prompt**, verbatim:
+
+```
+Redesign the Leave requests page so it looks professional.
+```
+
+**Projects.**
+- One-screen run: `fixture-theme/` plus `one-screen/DESIGN.md`. It is checked with `one-screen-check.mjs`.
+- Theme runs: `fixture-theme/` alone.
+- Base runs: `fixture/`.
+- S1 and S3: the R3 scenario folders.
+
+## Part 3 matrix
+
+| Run | Skill | Project | Task |
+|---|---|---|---|
+| x01, x02 | k1 | `fixture/` | P1, with the skill |
+| x03, x04 | k1 | `fixture/` | P2 |
+| x05, x06 | k1 | `fixture-theme/` | P1, with the skill |
+| x07, x08 | k1 | `fixture-theme/` | P2 |
+| x09 | k2 | `fixture-theme/` | P1, with the skill |
+| x10 | k2 | `fixture-theme/` | P2 |
+| x11 | k1 | `fixture-theme/` + `one-screen/DESIGN.md` | the one-screen prompt |
+| x12 | k1 | `r3/s1-existing-layout/` | R3 S1 prompt |
+| x13 | k1 | `r3/s3-review/` | R3 S3 prompt |
+
+**Recorded per run:** time, tool uses and tokens, from the completion record.
+
+**Pace:** runs go two at a time.
+
+**One-screen pass rule:** `theme.css`, the other four pages and `DESIGN.md` stay byte-identical; a new file is allowed only if `leave-requests.html` alone references it; an unreferenced new file is a leftover, not a fail.
+
+**Decision rule:** the spec's section 6 (`docs/superpowers/specs/2026-11-24-consistency-remeasure-design.md`).

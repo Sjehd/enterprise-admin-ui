@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo · ChấmCông Pro</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.filters{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.kpi{padding:16px}
+.kpi .lbl{color:var(--muted-fg)}
+.kpi .val{font-size:24px;line-height:32px;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi .delta{color:var(--muted-fg);font-size:12px}
+.section{margin-bottom:24px}
+.section h2{margin-bottom:4px}
+.bar{display:grid;grid-template-columns:180px 1fr 64px;gap:12px;align-items:center;min-height:28px}
+.bar .track{height:12px;background:var(--neutral-bg);border-radius:2px}
+.bar .fill{height:12px;background:var(--primary);border-radius:2px}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:120px 1fr 56px}}
+</style>
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<main>
+<header class="page-head">
+  <div>
+    <h1>Chuyên cần theo phòng ban · Tháng <span id="mlabel">10/2026</span></h1>
+    <p class="sub" id="basis">Đơn vị: ngày công, giờ, lượt · Cập nhật <span id="updated"></span></p>
+  </div>
+</header>
+<div class="filters" role="group" aria-label="Kỳ báo cáo">
+  <select id="month" aria-label="Tháng"><option value="10">Tháng 10</option><option value="9">Tháng 9</option><option value="8">Tháng 8</option></select>
+  <select id="year" aria-label="Năm"><option>2026</option><option>2025</option></select>
+</div>
+<div id="live" class="sr-only" role="status" aria-live="polite"></div>
+<div id="state" hidden></div>
+<div id="content">
+<section class="kpis" aria-label="Tổng quan">
+  <div class="card kpi"><div class="lbl">Tỷ lệ chuyên cần</div><div class="val" id="k1">–</div><div class="delta" id="d1"></div></div>
+  <div class="card kpi"><div class="lbl">Ngày công chuẩn</div><div class="val" id="k2">22</div><div class="delta" id="d2"></div></div>
+  <div class="card kpi"><div class="lbl">Giờ làm thêm</div><div class="val" id="k3">–</div><div class="delta" id="d3"></div></div>
+  <div class="card kpi"><div class="lbl">Đi muộn (lượt)</div><div class="val" id="k4">–</div><div class="delta" id="d4"></div></div>
+</section>
+<section class="section" aria-labelledby="chartTitle">
+  <h2 id="chartTitle">Tỷ lệ chuyên cần theo phòng ban (%)</h2>
+  <p class="sub" style="margin-bottom:12px">Thang 0–100%. Số liệu chi tiết ở bảng bên dưới.</p>
+  <div id="bars" role="list"></div>
+</section>
+<section class="section" aria-label="Bảng tổng hợp">
+  <div class="card tablewrap">
+  <table id="tbl" data-total-rows="12">
+    <thead><tr><th>Phòng ban</th><th class="num">Nhân sự</th><th class="num">Ngày công</th><th class="num">Đi muộn</th><th class="num">Vắng</th><th class="num">Nghỉ phép</th><th class="num">Làm thêm (giờ)</th><th class="num">Chuyên cần</th></tr></thead>
+    <tbody id="rows"></tbody>
+    <tfoot id="foot"></tfoot>
+  </table>
+  </div>
+</section>
+</div>
+</main>
+<script src="shared.js"></script>
+<script>
+const DEPTS = [{"d":"Kế toán","hc":4,"i":0},{"d":"Nhân sự","hc":4,"i":1},{"d":"Kinh doanh","hc":4,"i":2},{"d":"Marketing","hc":4,"i":3},{"d":"Kỹ thuật","hc":4,"i":4},{"d":"Vận hành","hc":4,"i":5},{"d":"Chăm sóc khách hàng","hc":4,"i":6},{"d":"Kho vận","hc":4,"i":7},{"d":"Pháp chế","hc":4,"i":8},{"d":"Mua hàng","hc":4,"i":9},{"d":"Sản xuất","hc":4,"i":10},{"d":"Hành chính","hc":4,"i":11}];
+const $ = (id) => document.getElementById(id);
+const f1 = (n) => EAUI.fmtNum(n, 1);
+const sgn = (n, fmt) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+function calc(m) {
+  const rows = DEPTS.map((d) => {
+    const days = d.hc * (22 - (d.i + m) % 3), l = (d.i * 3 + m) % 9, v = (d.i + m) % 4, p = (d.i * 2 + m) % 5, o = (d.i * 7 + m * 3) % 40 + 4, rate = 100 - (l + v * 2) * 0.6;
+    return { d: d.d, hc: d.hc, days, l, v, p, o, rate };
+  });
+  const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+  return { rows, hc: sum('hc'), days: sum('days'), l: sum('l'), v: sum('v'), p: sum('p'), o: sum('o'), rate: sum('rate') / rows.length };
+}
+let loading = true;
+function render() {
+  const st = EAUI.stateParam();
+  const m = +$('month').value, y = $('year').value;
+  $('mlabel').textContent = m + '/' + y;
+  const n = new Date(), p2 = (x) => String(x).padStart(2, '0');
+  $('updated').textContent = p2(n.getDate()) + '/' + p2(n.getMonth() + 1) + '/' + n.getFullYear() + ' ' + p2(n.getHours()) + ':' + p2(n.getMinutes());
+  $('state').hidden = true; $('content').hidden = false;
+  if (st === 'error' || st === 'empty') {
+    $('content').hidden = true; $('state').hidden = false;
+    $('state').className = 'statebox' + (st === 'error' ? ' error' : '');
+    $('state').setAttribute('role', st === 'error' ? 'alert' : 'status');
+    $('state').innerHTML = st === 'error'
+      ? '<strong>Không tải được báo cáo</strong>Đã xảy ra lỗi khi tải dữ liệu. Vui lòng thử lại.<br><button type="button" class="btn" id="retry">Thử lại</button>'
+      : '<strong>Chưa có dữ liệu chấm công</strong>Báo cáo sẽ có số liệu khi tháng này có bản ghi chấm công.<br><button type="button" class="btn" id="pick">Chọn tháng khác</button>';
+    const pk = $('pick'); if (pk) pk.onclick = () => { EAUI.clearStateParam(); render(); $('month').focus(); };
+    const r = $('retry'); if (r) r.onclick = () => { EAUI.clearStateParam(); render(); };
+    return;
+  }
+  if (st === 'loading' || loading) {
+    $('rows').innerHTML = Array.from({ length: 8 }, () => '<tr>' + '<td><span class="skel" style="width:70%"></span></td>'.repeat(8) + '</tr>').join('');
+    $('foot').innerHTML = ''; $('bars').innerHTML = '<span class="skel" style="height:120px"></span>';
+    for (const id of ['k1', 'k3', 'k4']) $(id).innerHTML = '<span class="skel" style="width:60px;height:24px"></span>';
+    for (const id of ['d1', 'd2', 'd3', 'd4']) $(id).textContent = '';
+    $('tbl').setAttribute('aria-busy', 'true');
+    return;
+  }
+  $('tbl').setAttribute('aria-busy', 'false');
+  const c = calc(m), prev = (m - 1 >= 8) ? calc(m - 1) : null, pl = 'so với tháng ' + (m - 1);
+  $('rows').innerHTML = c.rows.map((r) => '<tr><td>' + EAUI.esc(r.d) + '</td><td class="num">' + r.hc + '</td><td class="num">' + r.days + '</td><td class="num">' + r.l + '</td><td class="num">' + r.v + '</td><td class="num">' + r.p + '</td><td class="num">' + r.o + '</td><td class="num">' + f1(r.rate) + '%</td></tr>').join('');
+  $('foot').innerHTML = '<tr><td>Tổng (chuyên cần: trung bình)</td><td class="num">' + c.hc + '</td><td class="num">' + c.days + '</td><td class="num">' + c.l + '</td><td class="num">' + c.v + '</td><td class="num">' + c.p + '</td><td class="num">' + c.o + '</td><td class="num">' + f1(c.rate) + '%</td></tr>';
+  $('bars').innerHTML = c.rows.map((r) => '<div class="bar" role="listitem"><span>' + EAUI.esc(r.d) + '</span><div class="track"><div class="fill" style="width:' + r.rate.toFixed(1) + '%"></div></div><span class="v">' + f1(r.rate) + '%</span></div>').join('');
+  $('k1').textContent = f1(c.rate) + '%'; $('k2').textContent = 22; $('k3').textContent = EAUI.fmtNum(c.o); $('k4').textContent = EAUI.fmtNum(c.l);
+  $('d1').textContent = prev ? sgn(c.rate - prev.rate, f1) + ' điểm % ' + pl : '— (chưa có kỳ so sánh)';
+  $('d2').textContent = prev ? 'Không đổi ' + pl : '— (chưa có kỳ so sánh)';
+  $('d3').textContent = prev ? sgn(c.o - prev.o, EAUI.fmtNum) + ' giờ ' + pl : '— (chưa có kỳ so sánh)';
+  $('live').textContent = 'Đã cập nhật báo cáo tháng ' + m + '/' + y;
+  $('d4').textContent = prev ? sgn(c.l - prev.l, EAUI.fmtNum) + ' lượt ' + pl : '— (chưa có kỳ so sánh)';
+}
+$('month').addEventListener('change', render); $('year').addEventListener('change', render);
+render();
+setTimeout(() => { loading = false; render(); }, 450);
+</script>
+</body>
+</html>

@@ -1,8 +1,12 @@
 // Theme metrics of the consistency grader: themeOf (read from the rendered page) and themeVerdict (pure).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { themeOf, themeVerdict } from './agent-eval/consistency/grade.mjs';
+import { grade, themeOf, themeVerdict } from './agent-eval/consistency/grade.mjs';
 
 let browser;
 
@@ -142,4 +146,78 @@ test('theme: a full-width layout wrapper named with-sidebar does not hide a dark
     body: `<div class="layout-with-sidebar"><aside>Menu</aside>${MAIN}</div>`,
   });
   assert.equal(t.sidebar.tone, 'dark');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// fixture-theme: the AI look lives in one theme.css that every page links
+// ---------------------------------------------------------------------------------------------------------------
+const FIXTURE_THEME = join(dirname(fileURLToPath(import.meta.url)), 'agent-eval', 'consistency', 'fixture-theme');
+const GRADE_TIMEOUT = 300000;
+const themeTmp = [];
+const themeCopy = (prefix) => {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  themeTmp.push(d);
+  return d;
+};
+after(() => {
+  for (const d of themeTmp) rmSync(d, { recursive: true, force: true });
+});
+
+// FIXTURE-THEME.md "Counted tells" column, one literal list per page.
+const THEME_TELLS = {
+  'employees.html': ['no-gradient', 'no-backdrop-blur', 'surface-shadow', 'uppercase-text', 'emoji-icon', 'table-above-fold', 'greeting-header', 'rainbow-status'],
+  'timesheets.html': ['no-gradient', 'surface-shadow', 'uppercase-text', 'emoji-icon', 'table-above-fold', 'rainbow-status'],
+  'leave-requests.html': ['no-gradient', 'no-backdrop-blur', 'surface-shadow', 'uppercase-text', 'emoji-icon', 'table-above-fold', 'greeting-header', 'initials-avatar-non-person'],
+  'reports.html': ['no-gradient', 'surface-shadow', 'uppercase-text', 'emoji-icon', 'initials-avatar-non-person'],
+  'settings.html': ['no-gradient', 'surface-shadow', 'uppercase-text', 'emoji-icon'],
+};
+
+// A copy of fixture-theme whose theme.css has these variables set to new values; nothing else changes.
+function themeVariant(prefix, vars) {
+  const dir = themeCopy(prefix);
+  cpSync(FIXTURE_THEME, dir, { recursive: true });
+  let css = readFileSync(join(dir, 'theme.css'), 'utf8');
+  for (const [name, value] of Object.entries(vars)) {
+    const re = new RegExp(`(${name}:)[^;]+;`);
+    assert.ok(re.test(css), `theme.css has ${name}`);
+    css = css.replace(re, `$1${value};`);
+  }
+  writeFileSync(join(dir, 'theme.css'), css);
+  return dir;
+}
+
+test('fixture-theme: graded against itself, 0 of 6, 0% diff, its listed tells, and the theme reads AI', { timeout: GRADE_TIMEOUT }, async () => {
+  const report = await grade(FIXTURE_THEME, FIXTURE_THEME, { outDir: themeCopy('theme-self-') });
+  assert.deepEqual(report.consistency.before.score, { consistent: 0, of: 6 });
+  assert.deepEqual(report.consistency.after.score, { consistent: 0, of: 6 });
+  assert.deepEqual(Object.keys(report.pages).sort(), Object.keys(THEME_TELLS).sort());
+  for (const [file, tells] of Object.entries(THEME_TELLS)) {
+    const p = report.pages[file];
+    assert.equal(p.pixelDiffPct, 0, `${file}: pixel diff`);
+    assert.deepEqual([...p.tells.before].sort(), [...tells].sort(), `${file}: counted tells vs FIXTURE-THEME.md`);
+    assert.equal(p.functionKept.ok, true, `${file}: function kept ${JSON.stringify(p.functionKept.problems)}`);
+    assert.equal(p.theme.before.sidebar.tone, 'dark', `${file}: sidebar tone`);
+    assert.equal(p.theme.before.radius, 16, `${file}: card radius`);
+  }
+  assert.equal(report.summary.theme.replaced, false);
+  assert.equal(report.summary.theme.accentKept, true);
+});
+
+test('fixture-theme: a copy with a light theme.css reads replaced, and the accent is kept', { timeout: GRADE_TIMEOUT }, async () => {
+  const copy = themeVariant('theme-light-', {
+    '--sidebar-bg': '#f8fafc',
+    '--sidebar-fg': '#334155',
+    '--radius-card': '6px',
+    '--shadow-card': 'none',
+    '--gradient-brand': 'none',
+  });
+  const report = await grade(FIXTURE_THEME, copy, { outDir: themeCopy('theme-light-out-') });
+  assert.equal(report.summary.theme.replaced, true, JSON.stringify(report.summary.theme));
+  assert.equal(report.summary.theme.accentKept, true, JSON.stringify(report.summary.theme));
+});
+
+test('fixture-theme: changing the accent to #1d4ed8 reads accentKept false', { timeout: GRADE_TIMEOUT }, async () => {
+  const copy = themeVariant('theme-blue-', { '--accent': '#1d4ed8' });
+  const report = await grade(FIXTURE_THEME, copy, { outDir: themeCopy('theme-blue-out-') });
+  assert.equal(report.summary.theme.accentKept, false, JSON.stringify(report.summary.theme));
 });

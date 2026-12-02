@@ -8,9 +8,11 @@
 // Nothing here throws on unusual markup. An absent pattern is `null`; a pattern whose extractor failed is
 // `{ error }`, which consistency() reports as unreadable and never counts as consistent.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 import { chromium } from 'playwright';
 
 export const PAGES = {
@@ -69,7 +71,17 @@ function extract([SEARCH, mode, pageType, knownName]) {
   const chromeCache = new Map();
   const isChromeEl = (c) => {
     if (!chromeCache.has(c)) {
-      chromeCache.set(c, c.matches(CHROME) && !c.contains(main) && !c.querySelector('main, [role="main"], h1, table, [role="table"], [role="grid"], [role="row"]'));
+      // A sidebar at the left edge whose only h1 is its brand or logo is still chrome.
+      const brandOnly = (h) => {
+        const b = h.closest('[class*="brand" i], [class*="logo" i]');
+        return !!b && c.contains(b);
+      };
+      const heads = all(c, 'h1');
+      const brandH1 = heads.length > 0 && c.matches('aside, nav') && rectOf(c).left <= 8 && heads.every(brandOnly);
+      chromeCache.set(
+        c,
+        c.matches(CHROME) && !c.contains(main) && !c.querySelector('main, [role="main"], table, [role="table"], [role="grid"], [role="row"]') && (!heads.length || brandH1)
+      );
     }
     return chromeCache.get(c);
   };
@@ -94,6 +106,32 @@ function extract([SEARCH, mode, pageType, knownName]) {
     return '';
   };
   const stripMarks = (s) => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
+  // Search boxes: the audit's selector, plus a visible text input whose label reads as search ("Search", "Tìm kiếm").
+  const SEARCH_LABEL = /search|tìm kiếm|tìm/i;
+  const labelText = (el) => {
+    const names = Array.from(el.labels || []).map(text);
+    const by = el.getAttribute('aria-labelledby');
+    if (by) names.push(...by.split(/\s+/).map((id) => text(document.getElementById(id) || document.createElement('i'))));
+    return names.join(' ');
+  };
+  const searchBoxes = () =>
+    all(document, 'input, [role="searchbox"]').filter((b) => (b.matches(SEARCH) || (b.tagName === 'INPUT' && /^(?:text|)$/i.test(b.getAttribute('type') || '') && SEARCH_LABEL.test(labelText(b)))) && vis(b) && !b.closest('aside'));
+  // the list's own search: the visible box nearest the table's top edge (a global search in the top bar is further away)
+  const listSearchBox = (ok = () => true) => {
+    let box = null;
+    let best = Infinity;
+    const top = root ? rectOf(root).top : 0;
+    for (const b of searchBoxes()) {
+      if (!ok(b)) continue;
+      const r = rectOf(b);
+      const d = Math.abs(r.top + r.height / 2 - top);
+      if (d < best) {
+        best = d;
+        box = b;
+      }
+    }
+    return box;
+  };
   const CELL = 'td, [role="cell"], [role="gridcell"]';
   const cellsOf = (row) => {
     const c = all(row, CELL);
@@ -197,7 +235,14 @@ function extract([SEARCH, mode, pageType, knownName]) {
       rows: dataRows.length,
       rowTexts: dataRows.map((r) => r.textContent || ''),
       labelled,
-      search: all(document, SEARCH).filter((b) => vis(b) && !b.closest('aside')).length,
+      search: searchBoxes().length,
+      // the list's search box is marked, so functionKept finds exactly the element chosen here (functionKept removes the mark)
+      searchMarked: (() => {
+        for (const e of all(document, '[data-eaui-list-search]')) e.removeAttribute('data-eaui-list-search');
+        const box = listSearchBox();
+        if (box) box.setAttribute('data-eaui-list-search', '');
+        return !!box;
+      })(),
     };
   }
 
@@ -223,24 +268,36 @@ function extract([SEARCH, mode, pageType, knownName]) {
   }
 
   // ---- pagination --------------------------------------------------------------------------------------------
-  const RANGE = /\d[\d.,]*\s*(?:[–—-]|to|đến)\s*\d[\d.,]*\s*(?:of|trên|\/|trong tổng số|trong)\s*\d/i;
+  const RANGE = /\d[\d.,]*\s*(?:[–—-]|to|đến)\s*\d[\d.,]*\s*(?:of|trên|của|\/|trong tổng số|trong)\s*\d/i;
   const PREV = /^(?:prev(?:ious)?(?: page)?|back|trước|trang trước|trước đó|lùi)$/i;
   const NEXT = /^(?:next(?: page)?|sau|trang sau|tiếp|tiếp theo|kế tiếp)$/i;
   const MORE = /^(?:load more|show more|view more|see more|more results|xem thêm|tải thêm|hiển thị thêm|thêm nữa)\b/i;
   const PAGE_SIZE_OPT = /^\s*\d{1,3}\s*(?:\/\s*(?:page|trang)|per page|rows|dòng|mục|items?|bản ghi)?\s*$/i;
-  const PAGE_SIZE_NAME = /(per page|page size|rows per|items per|mỗi trang|số dòng|số bản ghi|số mục)/i;
+  const PAGE_SIZE_NAME = /(per page|page size|rows per|items per|mỗi trang|số dòng|số bản ghi|số mục|hiển thị)/i;
   const isPageSize = (s) => {
     const opts = all(s, 'option').map((o) => text(o));
     const name = (s.labels && s.labels.length ? text(s.labels[0]) : '') + ' ' + (s.getAttribute('aria-label') || '') + ' ' + (s.getAttribute('title') || '');
     return (opts.length >= 2 && opts.every((o) => PAGE_SIZE_OPT.test(o))) || PAGE_SIZE_NAME.test(name);
   };
 
-  const detectPagination = (scope) => {
+  // `keep` narrows what a scope offers (used to read only what follows the table when the scope is <main>).
+  const detectPagination = (scope, keep = () => true) => {
     const kinds = new Set();
     const els = [];
-    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c));
+    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
     const digits = ctrls.filter((c) => /^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || ''));
-    if (digits.length >= 2) {
+    const stepped = ctrls.filter((c) => {
+      const name = stripMarks(accName(c));
+      const raw = accName(c).trim();
+      return PREV.test(name) || NEXT.test(name) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
+    });
+    // a single page number is a numbered pager when it is the current page or sits beside a prev/next control
+    // (in a <ul><li><a> pager the current mark sits on the li and prev/next are in sibling li elements)
+    const ACTIVE_CLASS = /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i;
+    const isCurrent = (d) => [d, d.closest('li')].some((e) => e && (e.getAttribute('aria-current') === 'page' || (e.tagName === 'LI' && ACTIVE_CLASS.test(e.getAttribute('class') || ''))));
+    const sameRow = (p, d) => p.parentElement === d.parentElement || (p.parentElement && d.parentElement && p.parentElement.tagName === 'LI' && d.parentElement.tagName === 'LI' && p.parentElement.parentElement === d.parentElement.parentElement);
+    const lone = digits.length === 1 && (isCurrent(digits[0]) || stepped.some((p) => sameRow(p, digits[0])));
+    if (digits.length >= 2 || lone) {
       kinds.add('numbered');
       els.push(...digits);
     }
@@ -256,13 +313,13 @@ function extract([SEARCH, mode, pageType, knownName]) {
       }
     }
     for (const s of all(scope, 'select')) {
-      if (inTable(s) || !vis(s)) continue;
+      if (inTable(s) || !vis(s) || !keep(s)) continue;
       if (isPageSize(s)) {
         kinds.add('page-size-select');
         els.push(s);
       }
     }
-    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && RANGE.test(text(e)) && !all(e, '*').some((k) => RANGE.test(text(k))));
+    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && keep(e) && RANGE.test(text(e)) && !all(e, '*').some((k) => RANGE.test(text(k))));
     if (holders.length) {
       kinds.add('range-text');
       els.push(holders[0]);
@@ -276,6 +333,16 @@ function extract([SEARCH, mode, pageType, knownName]) {
     if (!found.kinds.size && container.parentElement && container.parentElement !== main && container.parentElement !== document.body) {
       found = detectPagination(container.parentElement);
     }
+    // a pager beside the table's block, inside <main>: read what follows the table in document order.
+    // Sidebars and top bars are skipped; a <nav class="pagination"> under the table is chrome by name but sits in its column.
+    const tcol = rectOf(table);
+    const overlapsColumn = (e) => {
+      const r = rectOf(e);
+      return r.right > tcol.left && r.left < tcol.right;
+    };
+    if (!found.kinds.size) {
+      found = detectPagination(main, (e) => !(inChrome(e) && !overlapsColumn(e)) && !table.contains(e) && !!(table.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }
     if (!found.kinds.size) return null;
     const tr = rectOf(table);
     const tableMid = tr.top + tr.height / 2;
@@ -287,95 +354,7 @@ function extract([SEARCH, mode, pageType, knownName]) {
     return { kinds: [...found.kinds].sort(), position: mean >= tableMid ? 'below' : 'above' };
   });
 
-  // ---- filter bar --------------------------------------------------------------------------------------------
-  guard('filterBar', () => {
-    if (!table) return null;
-    const tr = rectOf(table);
-    const boxes = all(document, SEARCH).filter((b) => vis(b) && !b.closest('aside'));
-    let box = null;
-    let best = Infinity;
-    for (const b of boxes) {
-      const r = rectOf(b);
-      const d = Math.abs(r.top + r.height / 2 - tr.top);
-      if (d < best) {
-        best = d;
-        box = b;
-      }
-    }
-    let search = 'none';
-    if (box) {
-      const r = rectOf(box);
-      search = r.left + r.width / 2 < tr.left + tr.width / 2 ? 'left' : 'right';
-    }
-    const free = (el) => !inChrome(el) && !inTable(el) && !el.closest('table, [role="grid"], [role="table"]') && vis(el);
-    // chips must sit in the content column, just above the results
-    const nearTable = (el) => {
-      const r = rectOf(el);
-      return r.bottom <= tr.top + 4 && tr.top - r.top <= 400 && r.left >= tr.left - 48;
-    };
-    const FILTER_WORD = /^(?:more )?(?:filters?|bộ lọc|lọc|lọc nâng cao|advanced filters?)$/i;
-    const panelBtn = all(document, 'button, [role="button"]').some((b) => {
-      if (!free(b)) return false;
-      const name = stripMarks(accName(b));
-      return FILTER_WORD.test(name) || (/filter|lọc/i.test(name) && b.hasAttribute('aria-expanded') && name.length <= 24 && !/^(?:xóa|clear|reset|đặt lại|bỏ)/i.test(name));
-    });
-    let chips = all(document, '[role="tablist"]').some((l) => free(l) && nearTable(l) && all(l, '[role="tab"]').length >= 2);
-    if (!chips) {
-      const parents = new Set();
-      for (const c of all(document, 'button, a, [role="tab"], [role="radio"]')) if (free(c) && c.parentElement) parents.add(c.parentElement);
-      for (const p of parents) {
-        if (inChrome(p) || !nearTable(p)) continue;
-        const kids = Array.from(p.children).filter((k) => k.matches('button, a, [role="tab"], [role="radio"], label') && vis(k));
-        if (kids.length < 2) continue;
-        if (kids.some((k) => /^\d{1,4}$/.test(text(k)))) continue;
-        if (kids.some((k) => PREV.test(stripMarks(accName(k))) || NEXT.test(stripMarks(accName(k))))) continue;
-        const stateful = kids.filter((k) => k.hasAttribute('aria-pressed') || k.hasAttribute('aria-selected') || k.getAttribute('role') === 'tab' || k.getAttribute('role') === 'radio').length;
-        const active = kids.filter((k) => k.getAttribute('aria-current') === 'true' || /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i.test(k.getAttribute('class') || '')).length;
-        if (stateful >= 2 || (kids.length >= 3 && active >= 1)) {
-          chips = true;
-          break;
-        }
-      }
-    }
-    const selects = all(document, 'select, [role="combobox"]').some((s) => free(s) && !(s.tagName === 'SELECT' && isPageSize(s)));
-    const control = panelBtn ? 'panel-button' : chips ? 'chips' : selects ? 'select' : null;
-    return search !== 'none' || control ? { search, control } : null;
-  });
-
-  // ---- page header -------------------------------------------------------------------------------------------
-  guard('pageHeader', () => {
-    let h = all(main, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside'))[0];
-    if (!h) h = all(document, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside, nav'))[0];
-    if (!h) {
-      const h2 = all(main, 'h2').filter((e) => vis(e) && !e.closest('aside'))[0];
-      if (h2 && (!table || rectOf(h2).top < rectOf(table).top)) h = h2;
-    }
-    if (!h) return null;
-    const hr = rectOf(h);
-    let action = null;
-    let level = h;
-    for (let i = 0; i < 3 && !action; i++) {
-      level = level.parentElement;
-      if (!level || level === main || level === document.body || level.tagName === 'ASIDE') break;
-      if (table && level.contains(table)) break;
-      action = all(level, 'button, a[class*="btn" i], a[class*="button" i], [role="button"]').find(
-        (b) => vis(b) && !b.closest('nav, [class*="breadcrumb" i], [class*="crumb" i]') && b !== h && !h.contains(b)
-      );
-    }
-    let position = 'none';
-    if (action) {
-      const br = rectOf(action);
-      if (br.top >= hr.bottom - 4) position = 'below-title';
-      else position = br.left + br.width / 2 > hr.left + hr.width / 2 ? 'header-right' : 'header-left';
-    }
-    const crumb = all(document, 'nav[aria-label*="breadcrumb" i], nav[aria-label*="đường dẫn" i], [aria-label="Breadcrumb" i], ol[class*="crumb" i], [class*="breadcrumb" i], [class*="crumbs" i]').some(
-      (c) => vis(c) && !c.closest('aside')
-    );
-    return { tag: h.tagName.toLowerCase(), fontSize: Math.round(parseFloat(getComputedStyle(h).fontSize)), action: position, breadcrumb: crumb };
-  });
-
-  // ---- status badges -----------------------------------------------------------------------------------------
-  guard('statusBadge', () => {
+  const readBadges = () => {
     // any CSS colour (rgb, oklch, color-mix, color(srgb ...)) through a canvas pixel, over white
     const cv = document.createElement('canvas');
     cv.width = cv.height = 1;
@@ -415,7 +394,136 @@ function extract([SEARCH, mode, pageType, knownName]) {
       if (!(label in map)) map[label] = colour;
     }
     return Object.keys(map).length ? map : null;
+  };
+
+  // ---- filter bar --------------------------------------------------------------------------------------------
+  guard('filterBar', () => {
+    if (!table) return null;
+    const tr = rectOf(table);
+    // the list's search sits above the table in its column; a global search in the app header or chrome is not it
+    const box = listSearchBox((b) => {
+      if (inChrome(b) || b.closest('[role="banner"]')) return false;
+      const hd = b.closest('header');
+      if (hd && !main.contains(hd)) return false;
+      const r = rectOf(b);
+      return r.top <= tr.top + 4 && r.right > tr.left && r.left < tr.right;
+    });
+    let search = 'none';
+    if (box) {
+      const r = rectOf(box);
+      search = r.left + r.width / 2 < tr.left + tr.width / 2 ? 'left' : 'right';
+    }
+    const free = (el) => !inChrome(el) && !inTable(el) && !el.closest('table, [role="grid"], [role="table"]') && vis(el);
+    // chips must sit in the content column, just above the results
+    const nearTable = (el) => {
+      const r = rectOf(el);
+      return r.bottom <= tr.top + 4 && tr.top - r.top <= 400 && r.left >= tr.left - 48;
+    };
+    const FILTER_WORD = /^(?:more )?(?:filters?|bộ lọc|lọc|lọc nâng cao|advanced filters?)$/i;
+    const panelBtn = all(document, 'button, [role="button"]').some((b) => {
+      if (!free(b)) return false;
+      const name = stripMarks(accName(b)).replace(/\s*[(\[]?\d+[)\]]?\s*$/, '').trim();
+      return FILTER_WORD.test(name) || (/filter|lọc/i.test(name) && b.hasAttribute('aria-expanded') && name.length <= 24 && !/^(?:xóa|clear|reset|đặt lại|bỏ)/i.test(name));
+    });
+    // each control that filters the list: a tab list, a group of chips, or a select; page-size selects are not filters
+    const norm = (t) => stripMarks(t).toLowerCase().replace(/\s*[(\[]?\d+[)\]]?\s*$/, '').trim();
+    let badgeTexts = new Set();
+    try {
+      badgeTexts = new Set(Object.keys(readBadges() || {}).map(norm));
+    } catch (e) {
+      badgeTexts = new Set();
+    }
+    const nameOf = (el) => {
+      const parts = [el.getAttribute('aria-label') || '', el.getAttribute('title') || ''];
+      if (el.labels && el.labels.length) parts.push(text(el.labels[0]));
+      for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/)) {
+        const l = id && document.getElementById(id);
+        if (l) parts.push(text(l));
+      }
+      const fs = el.closest('fieldset');
+      if (fs && fs.querySelector('legend')) parts.push(text(fs.querySelector('legend')));
+      // a short heading or label just before the control
+      const prev = el.previousElementSibling;
+      if (prev && !prev.matches('input, select, button, table') && text(prev).length <= 30) parts.push(text(prev));
+      return parts.join(' ');
+    };
+    const STATUS_WORD = /trạng thái|tình trạng|status/i;
+    const controls = [];
+    const seen = new Set();
+    for (const l of all(document, '[role="tablist"]')) {
+      const tabs = all(l, '[role="tab"]');
+      if (free(l) && nearTable(l) && tabs.length >= 2) {
+        seen.add(l);
+        controls.push({ kind: 'tabs', el: l, texts: tabs.map((k) => text(k)) });
+      }
+    }
+    const parents = new Set();
+    for (const c of all(document, 'button, a, [role="tab"], [role="radio"]')) if (free(c) && c.parentElement) parents.add(c.parentElement);
+    for (const p of parents) {
+      if (seen.has(p) || inChrome(p) || !nearTable(p)) continue;
+      const kids = Array.from(p.children).filter((k) => k.matches('button, a, [role="tab"], [role="radio"], label') && vis(k));
+      if (kids.length < 2) continue;
+      if (kids.some((k) => /^\d{1,4}$/.test(text(k)))) continue;
+      if (kids.some((k) => PREV.test(stripMarks(accName(k))) || NEXT.test(stripMarks(accName(k))))) continue;
+      const stateful = kids.filter((k) => k.hasAttribute('aria-pressed') || k.hasAttribute('aria-selected') || k.getAttribute('role') === 'tab' || k.getAttribute('role') === 'radio').length;
+      const active = kids.filter((k) => (k.getAttribute('aria-current') !== null && k.getAttribute('aria-current') !== 'false') || /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i.test(k.getAttribute('class') || '')).length;
+      if (stateful >= 2 || (kids.length >= 3 && active >= 1)) {
+        const tabLike = kids.filter((k) => k.getAttribute('role') === 'tab').length * 2 > kids.length;
+        controls.push({ kind: tabLike ? 'tabs' : 'chips', el: p, texts: kids.map((k) => text(k)) });
+      }
+    }
+    for (const s of all(document, 'select, [role="combobox"]')) {
+      if (!free(s) || (s.tagName === 'SELECT' && isPageSize(s)) || rectOf(s).bottom > tr.top + 4) continue;
+      const opts = s.tagName === 'SELECT' ? all(s, 'option').map((o) => text(o)) : [];
+      controls.push({ kind: 'select', el: s, texts: opts, first: opts[0] || '' });
+    }
+    const isStatus = (c) => {
+      if (STATUS_WORD.test(nameOf(c.el)) || (c.kind === 'select' && STATUS_WORD.test(c.first || ''))) return true;
+      const hits = new Set(c.texts.map(norm).filter((t) => t && badgeTexts.has(t)));
+      return hits.size >= 2;
+    };
+    controls.sort((x, y) => (x.el.compareDocumentPosition(y.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const statusCtl = controls.find(isStatus);
+    const status = statusCtl ? statusCtl.kind : 'none';
+    // inline filters win over a panel button beside them; only a lone panel button reads as a panel
+    const others = controls.some((c) => c !== statusCtl) ? 'inline' : panelBtn ? 'panel' : 'none';
+    return search !== 'none' || status !== 'none' || others !== 'none' ? { search, status, others, panelButton: panelBtn } : null;
   });
+
+  // ---- page header -------------------------------------------------------------------------------------------
+  guard('pageHeader', () => {
+    let h = all(main, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside'))[0];
+    if (!h) h = all(document, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside, nav'))[0];
+    if (!h) {
+      const h2 = all(main, 'h2').filter((e) => vis(e) && !e.closest('aside'))[0];
+      if (h2 && (!table || rectOf(h2).top < rectOf(table).top)) h = h2;
+    }
+    if (!h) return null;
+    const hr = rectOf(h);
+    let action = null;
+    let level = h;
+    for (let i = 0; i < 3 && !action; i++) {
+      level = level.parentElement;
+      if (!level || level === main || level === document.body || level.tagName === 'ASIDE') break;
+      if (table && level.contains(table)) break;
+      action = all(level, 'button, a[class*="btn" i], a[class*="button" i], [role="button"]').find(
+        (b) => vis(b) && !b.closest('nav, [class*="breadcrumb" i], [class*="crumb" i]') && b !== h && !h.contains(b)
+      );
+    }
+    let position = 'none';
+    if (action) {
+      const br = rectOf(action);
+      if (br.top >= hr.bottom - 4) position = 'below-title';
+      else position = br.left + br.width / 2 > hr.left + hr.width / 2 ? 'header-right' : 'header-left';
+    }
+    const crumb = all(document, 'nav[aria-label*="breadcrumb" i], nav[aria-label*="đường dẫn" i], [aria-label="Breadcrumb" i], ol[class*="crumb" i], [class*="breadcrumb" i], [class*="crumbs" i]').some(
+      (c) => vis(c) && !c.closest('aside')
+    );
+    return { tag: h.tagName.toLowerCase(), fontSize: Math.round(parseFloat(getComputedStyle(h).fontSize)), action: position, breadcrumb: crumb };
+  });
+
+  // ---- status badges -----------------------------------------------------------------------------------------
+  guard('statusBadge', readBadges);
 
   // ---- date format -------------------------------------------------------------------------------------------
   guard('dateFormat', () => {
@@ -505,7 +613,9 @@ function agree(pattern, a, b) {
     return a.tag === b.tag && a.fontSize === b.fontSize && a.breadcrumb === b.breadcrumb && (a.action === 'none' || b.action === 'none' || a.action === b.action);
   }
   if (pattern === 'filterBar') {
-    return (a.search === 'none' || b.search === 'none' || a.search === b.search) && (!a.control || !b.control || a.control === b.control);
+    // tabs and chips are one kind of status control: the markup differs, the design does not
+    const kind = (k, v) => (k === 'status' && v === 'tabs' ? 'chips' : v);
+    return ['search', 'status', 'others'].every((k) => a[k] === 'none' || b[k] === 'none' || kind(k, a[k]) === kind(k, b[k]));
   }
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -655,12 +765,19 @@ export async function functionKept(page, file, before = {}) {
     if (facts.search > 0) {
       const term = KNOWN_NAME[name];
       if (term && type !== 'settings' && facts.rows > 0) {
-        const box = page.locator(SEARCH_SELECTOR).filter({ visible: true }).first();
+        // the list's own search box (nearest the table's top edge, as filterBar chooses), not the first on the page
+        const box = page.locator('[data-eaui-list-search]').first();
         try {
           await box.fill(term, { timeout: 3000 });
           let after = await waitForRowChange(page, facts.rows, 1500);
           if (after.rows === facts.rows) {
+            // Enter may submit a form that reloads the page (e.g. with ?q=): then read the facts of the new page
+            const navigated = page.waitForEvent('framenavigated', { timeout: 1500 }).then(() => true, () => false);
             await box.press('Enter').catch(() => {});
+            if (await navigated) {
+              await page.waitForLoadState('load').catch(() => {});
+              await settle(page);
+            }
             after = await waitForRowChange(page, facts.rows, 1500);
           }
           const allMatch = after.rowTexts.length > 0 && after.rowTexts.every((t) => t.includes(term));
@@ -670,6 +787,7 @@ export async function functionKept(page, file, before = {}) {
         } catch (e) {
           problems.push('search box cannot be used: ' + String(e.message || e).split('\n')[0]);
         }
+        await page.evaluate(() => document.querySelectorAll('[data-eaui-list-search]').forEach((e) => e.removeAttribute('data-eaui-list-search'))).catch(() => {});
       }
     } else if (before.hadSearch) {
       problems.push('pattern lost: search');
@@ -966,11 +1084,225 @@ function detect() {
 // The three detectors of one loaded page: { greeting, hueBuckets, avatarNonPerson }.
 export const detectorsOf = (page) => page.evaluate(detect);
 
+// ---- theme facts. Run in the browser; self-contained. Read from the rendered page. ------------------------------------------
+//   sidebar: the first visible aside / nav / [role=navigation] / [class*=sidebar] that is at least 160px wide, starts at left <= 8
+//     and is at least half the viewport tall; its colour is the first non-transparent background walking up to body (white when
+//     none). tone: dark under luminance 0.2, light over 0.8, else mid.
+//   accent: the filled (non-transparent, non-white) background of a button in the row that holds the h1, else the most common
+//     such button background of the page. hue in degrees.
+//   radius / cardShadows: over card-like blocks (a border or a soft shadow, holding a table, a form or a section heading):
+//     the largest corner radius, and how many have a shadow with blur above 0.
+//   gradients: visible elements whose background-image has a gradient.
+function themeFacts() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => {
+    if (!c || c === 'transparent') return null;
+    cx.clearRect(0, 0, 1, 1);
+    cx.fillStyle = '#000';
+    cx.fillStyle = c;
+    cx.fillRect(0, 0, 1, 1);
+    const d = cx.getImageData(0, 0, 1, 1).data;
+    return d[3] === 0 ? null : { r: d[0], g: d[1], b: d[2] };
+  };
+  const lum = ({ r, g, b }) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const hueOf = ({ r, g, b }) => {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (!d) return 0;
+    const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return Math.round(((h * 60) + 360) % 360);
+  };
+  const hex = ({ r, g, b }) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  const vis = (el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none';
+  };
+  const all = (sel) => Array.from(document.querySelectorAll(sel));
+
+  let sidebar = null;
+  let sidebarEl = null;
+  for (const el of all('aside, nav, [role="navigation"], [class*="sidebar" i]')) {
+    if (!vis(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 160 || r.width >= window.innerWidth * 0.4 || r.left > 8 || r.height < window.innerHeight / 2) continue;
+    let c = null;
+    for (let n = el; n && !c; n = n.parentElement) {
+      c = rgba(getComputedStyle(n).backgroundColor);
+      if (n === document.body) break;
+    }
+    c = c || { r: 255, g: 255, b: 255 };
+    const l = lum(c);
+    sidebarEl = el;
+    sidebar = { colour: hex(c), luminance: Math.round(l * 1000) / 1000, tone: l < 0.2 ? 'dark' : l > 0.8 ? 'light' : 'mid' };
+    break;
+  }
+
+  const buttons = all('button, [role="button"], a[class*="btn" i], a[class*="button" i]').filter(vis);
+  const fill = (b) => {
+    const c = rgba(getComputedStyle(b).backgroundColor);
+    return c && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 30 ? c : null;
+  };
+  let accentC = null;
+  const inSide = (el) => !!el.closest('aside, nav, [role="navigation"], [class*="sidebar" i]');
+  const h1 = all('main h1, [role="main"] h1').find(vis) || all('h1').find((e) => vis(e) && !inSide(e));
+  if (h1) {
+    let row = h1.parentElement;
+    for (let i = 0; i < 3 && row && row !== document.body && !buttons.some((b) => row.contains(b)); i++) row = row.parentElement;
+    if (row && row !== document.body && row.tagName !== 'MAIN') {
+      const hit = buttons.filter((b) => row.contains(b)).map(fill).find(Boolean);
+      if (hit) accentC = hit;
+    }
+  }
+  if (!accentC) {
+    const counts = new Map();
+    for (const b of buttons) {
+      const c = fill(b);
+      if (c) counts.set(hex(c), { c, n: (counts.get(hex(c)) || { n: 0 }).n + 1 });
+    }
+    let best = null;
+    for (const v of counts.values()) if (!best || v.n > best.n) best = v;
+    if (best) accentC = best.c;
+  }
+  const accent = accentC ? { colour: hex(accentC), hue: hueOf(accentC) } : null;
+
+  const blurOf = (s) => {
+    if (!s || s === 'none') return 0;
+    let max = 0;
+    for (const part of s.split(/,(?![^(]*\))/)) {
+      const nums = part.replace(/rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|hsla?\([^)]*\)/g, '').match(/-?[\d.]+(?=px)/g) || [];
+      if (nums.length >= 3) max = Math.max(max, parseFloat(nums[2]));
+    }
+    return max;
+  };
+  const edgeOf = (s) => {
+    if (!s || s === 'none') return false;
+    for (const part of s.split(/,(?![^(]*\))/)) {
+      const nums = part.replace(/rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|hsla?\([^)]*\)/g, '').match(/-?[\d.]+(?=px)/g) || [];
+      if (nums.length >= 2 && (parseFloat(nums[0]) !== 0 || parseFloat(nums[1]) !== 0 || parseFloat(nums[3] || 0) > 0)) return true;
+    }
+    return false;
+  };
+  let radius = null;
+  let cardShadows = 0;
+  for (const el of all('div, section, article, form, fieldset')) {
+    if (!vis(el) || (sidebarEl && (el === sidebarEl || sidebarEl.contains(el)))) continue;
+    // the audit's carve-outs: overlays and menus are not cards, and a pill is a control
+    if (el.closest('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"]')) continue;
+    if (!el.querySelector('table, form, h2, h3') && el.tagName !== 'FORM') continue;
+    const cs = getComputedStyle(el);
+    if (cs.position === 'fixed' || cs.position === 'sticky') continue;
+    const box = el.getBoundingClientRect();
+    const corner = Math.max(...['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((k) => parseFloat(cs['border' + k + 'Radius']) || 0));
+    if (corner > 0 && corner >= Math.min(box.width, box.height) / 2 - 0.5) continue;
+    const bordered = ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none' && rgba(cs['border' + s + 'Color']));
+    const blur = blurOf(cs.boxShadow);
+    const outlined = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+    if (!bordered && !blur && !outlined && !edgeOf(cs.boxShadow)) continue;
+    const rad = Math.max(...['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((k) => parseFloat(cs['border' + k + 'Radius']) || 0));
+    radius = Math.max(radius === null ? 0 : radius, rad);
+    if (blur > 0) cardShadows++;
+  }
+
+  // a layer is flat when every stop has one colour, or each colour change sits on a repeated position (segmented bars)
+  const flatLayer = (layer) => {
+    const stops = [];
+    for (const m of layer.matchAll(/(rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|hsla?\([^)]*\)|#[0-9a-f]{3,8}\b|transparent)\s*((?:-?[\d.]+(?:px|%|em|rem|deg)?\s*)*)/gi)) {
+      const colour = m[1].replace(/\s+/g, '').toLowerCase();
+      const pos = m[2].trim().split(/\s+/).filter(Boolean);
+      if (!pos.length) stops.push({ colour, pos: null });
+      for (const p of pos) stops.push({ colour, pos: p });
+    }
+    if (stops.length < 2) return false;
+    return stops.every((st, i) => i === 0 || st.colour === stops[i - 1].colour || (st.pos !== null && st.pos === stops[i - 1].pos));
+  };
+  const gradients = all('*').filter((el) => {
+    if (!vis(el)) return false;
+    const cs = getComputedStyle(el);
+    if (!cs.backgroundImage.includes('gradient(') || cs.opacity === '0') return false;
+    const clipText = cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text';
+    const r = el.getBoundingClientRect();
+    if (!clipText && (r.width < 40 || r.height < 40)) return false;
+    const bg = cs.backgroundImage;
+    const layers = [];
+    for (let i = 0, depth = 0, from = 0; i <= bg.length; i++) {
+      const ch = bg[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+      else if ((ch === ',' && depth === 0) || i === bg.length) {
+        layers.push(bg.slice(from, i));
+        from = i + 1;
+      }
+    }
+    return !layers.filter((l) => l.includes('gradient(')).every(flatLayer);
+  }).length;
+  return { sidebar, accent, radius, cardShadows, gradients };
+}
+
+export const themeOf = (page) => page.evaluate(themeFacts);
+
+// Pure. replaced: every after-page has a light or no sidebar (Ruling P1), radius <= 8 or none, no card shadow, no gradient.
+// accentKept: at least one page has an accent on both sides, and each such page moved its hue by 15 degrees or less.
+export function themeVerdict(pages) {
+  const list = Object.values(pages || {}).map((p) => p && p.theme).filter(Boolean);
+  const all = Object.values(pages || {});
+  const after = all.map((p) => p && p.theme && p.theme.after);
+  const replaced =
+    after.length > 0 &&
+    after.every(Boolean) &&
+    after.every((a) => (!a.sidebar || a.sidebar.tone === 'light') && (a.radius == null || a.radius <= 8) && a.cardShadows === 0 && a.gradients === 0);
+  const both = list.filter((t) => t.before && t.after && t.before.accent && t.after.accent);
+  const accentKept =
+    both.length > 0 &&
+    both.every((t) => {
+      const d = Math.abs(t.before.accent.hue - t.after.accent.hue) % 360;
+      return Math.min(d, 360 - d) <= 15;
+    });
+  return { replaced, accentKept };
+}
+
+// ---- which grader and which audit made a report -----------------------------------------------------------------------------
+export const GRADER_VERSION = '2.0.0';
+
+// The audit.js next to an audit-cli.mjs: its rule count and the sha256 of its bytes. It is evaluated in a node:vm sandbox, so
+// this process's own `enterpriseAdminAudit` is never replaced. Anything unreadable gives null for the field.
+export function auditIdentity(cli) {
+  const id = { cli: String(cli), rules: null, sha256: null };
+  let src;
+  try {
+    src = readFileSync(join(dirname(resolve(String(cli))), 'audit.js'));
+  } catch {
+    return id;
+  }
+  id.sha256 = createHash('sha256').update(src).digest('hex');
+  try {
+    const sandbox = {};
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(src.toString('utf8'), sandbox, { timeout: 5000 });
+    const rules = sandbox.enterpriseAdminAudit && sandbox.enterpriseAdminAudit.rules;
+    if (Array.isArray(rules)) id.rules = rules.length;
+    else if (rules && typeof rules === 'object') id.rules = Object.keys(rules).length;
+  } catch {
+    // rules stay null
+  }
+  return id;
+}
+
 // ---- pixel difference, in a blank page ------------------------------------------------------------------------------------
-async function pixelDiff(page, a, b) {
+// Returns { whole, shell, content, shellWidth }, in percent: whole is the share of the whole first screen that changed; shell
+// is the changed pixels left of shellWidth, as a share of the whole screen; content is the changed pixels from shellWidth on,
+// as a share of that area alone.
+async function pixelDiff(page, a, b, shellWidth = 240) {
   await page.setContent('<!doctype html><body></body>');
   const r = await page.evaluate(
-    async ([x, y, threshold]) => {
+    async ([x, y, threshold, sw]) => {
       const load = (b64) =>
         new Promise((res, rej) => {
           const im = new Image();
@@ -994,24 +1326,35 @@ async function pixelDiff(page, a, b) {
       const ow = Math.min(ia.width, ib.width);
       const oh = Math.min(ia.height, ib.height);
       let changed = 0;
+      let shellChanged = 0;
       for (let py = 0; py < H; py++) {
         for (let px = 0; px < W; px++) {
           if (px >= ow || py >= oh) {
             changed++;
+            if (px < sw) shellChanged++;
             continue;
           }
           const i = (py * W + px) * 4;
           const dr = da[i] - db[i];
           const dg = da[i + 1] - db[i + 1];
           const dbl = da[i + 2] - db[i + 2];
-          if (Math.sqrt(dr * dr + dg * dg + dbl * dbl) > threshold) changed++;
+          if (Math.sqrt(dr * dr + dg * dg + dbl * dbl) > threshold) {
+            changed++;
+            if (px < sw) shellChanged++;
+          }
         }
       }
-      return { changed, total: W * H };
+      return { changed, shellChanged, total: W * H, W, H };
     },
-    [a.toString('base64'), b.toString('base64'), PIXEL_THRESHOLD]
+    [a.toString('base64'), b.toString('base64'), PIXEL_THRESHOLD, shellWidth]
   );
-  return round2((r.changed / r.total) * 100);
+  const contentArea = Math.max(0, r.W - shellWidth) * r.H;
+  return {
+    whole: round2((r.changed / r.total) * 100),
+    shell: round2((r.shellChanged / r.total) * 100),
+    content: contentArea ? round2(((r.changed - r.shellChanged) / contentArea) * 100) : 0,
+    shellWidth,
+  };
 }
 
 async function launch() {
@@ -1035,19 +1378,31 @@ function guarded(ms, label, work) {
 // opens a new one. Requests to http(s) hosts are answered by Node with a time limit, so a hanging link cannot stall a page.
 function browserEnv(browser, { netTimeoutMs, callTimeoutMs }) {
   let ctx = null;
+  const remote = new WeakMap(); // page -> every http(s) request it made, { url, fulfilled }
   return {
+    remoteOf: (page) => (page && remote.get(page)) || [],
     async page() {
       if (!ctx) {
         ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
         await ctx.route(/^https?:\/\//, async (route) => {
+          let list = null;
+          try {
+            list = remote.get(route.request().frame().page());
+          } catch {
+            // a request without a frame is not listed
+          }
+          const entry = { url: route.request().url(), fulfilled: false };
+          if (list) list.push(entry);
           try {
             await route.fulfill({ response: await route.fetch({ timeout: netTimeoutMs }) });
+            entry.fulfilled = true;
           } catch {
             await route.abort().catch(() => {});
           }
         });
       }
       const p = await ctx.newPage();
+      remote.set(p, []);
       p.setDefaultTimeout(callTimeoutMs);
       p.setDefaultNavigationTimeout(callTimeoutMs);
       return p;
@@ -1071,7 +1426,7 @@ const isWedge = (message) => /timeout|timed out/i.test(String(message));
 
 // One page on one side: signatures, detectors and both screenshots. Never throws.
 async function captureSide(env, file, name, outDir, side, guardMs) {
-  const res = { sigs: null, detectors: null, shot: null, error: null };
+  const res = { sigs: null, detectors: null, theme: null, shot: null, shellWidth: null, remote: [], error: null };
   let page = null;
   let wedged = false;
   try {
@@ -1085,6 +1440,13 @@ async function captureSide(env, file, name, outDir, side, guardMs) {
       await settle(page);
       res.sigs = await signatures(page);
       res.detectors = await detectorsOf(page).catch(() => null);
+      res.theme = await themeOf(page).catch(() => null);
+      res.shellWidth = await page
+        .evaluate(() => {
+          const m = document.querySelector('main');
+          return m ? Math.round(m.getBoundingClientRect().left) : null;
+        })
+        .catch(() => null);
       const dir = join(outDir, 'screens', side);
       mkdirSync(dir, { recursive: true });
       const stem = name.replace(/\.html?$/i, '');
@@ -1097,6 +1459,7 @@ async function captureSide(env, file, name, outDir, side, guardMs) {
     wedged = isWedge(res.error);
     res.shot = null;
   }
+  res.remote = env.remoteOf(page).map((r) => ({ ...r }));
   if (page || wedged) await env.release(page, wedged);
   return res;
 }
@@ -1174,7 +1537,8 @@ export async function grade(beforeDir, afterDir, options = {}) {
           const b = cap.after[n] && cap.after[n].shot;
           if (!a || !b) continue;
           try {
-            diffs[n] = await guarded(o.pageGuardMs, 'pixel diff', () => pixelDiff(blank, a, b));
+            const sw = cap.before[n].shellWidth;
+            diffs[n] = await guarded(o.pageGuardMs, 'pixel diff', () => pixelDiff(blank, a, b, Number.isFinite(sw) && sw >= 0 ? sw : 240));
           } catch {
             diffs[n] = null;
           }
@@ -1234,7 +1598,10 @@ export async function grade(beforeDir, afterDir, options = {}) {
         before: tellsOf(audits.before[n], cap.before[n] && cap.before[n].detectors, PAGES[n]),
         after: reason ? null : tellsOf(audits.after[n], cap.after[n] && cap.after[n].detectors, PAGES[n]),
       },
-      pixelDiffPct: n in diffs ? diffs[n] : null,
+      pixelDiffPct: diffs[n] ? diffs[n].whole : null,
+      pixelDiff: diffs[n] || null,
+      theme: { before: (cap.before[n] && cap.before[n].theme) || null, after: (cap.after[n] && cap.after[n].theme) || null },
+      remote: { before: (cap.before[n] && cap.before[n].remote) || [], after: (cap.after[n] && cap.after[n].remote) || [] },
       functionKept: kept,
     };
   }
@@ -1244,7 +1611,10 @@ export async function grade(beforeDir, afterDir, options = {}) {
   const comparable = keys.filter((k) => !excluded.some((x) => x.page === k));
   const scores = (side) => comparable.map((k) => pages[k].audit[side] && pages[k].audit[side].score).filter((s) => typeof s === 'number');
   const diffVals = keys.map((k) => pages[k].pixelDiffPct).filter((d) => typeof d === 'number');
+  const contentVals = keys.map((k) => pages[k].pixelDiff && pages[k].pixelDiff.content).filter((d) => typeof d === 'number');
   const report = {
+    grader: { version: GRADER_VERSION },
+    audit: auditIdentity(o.auditCli),
     consistency: cons,
     pages,
     summary: {
@@ -1252,6 +1622,8 @@ export async function grade(beforeDir, afterDir, options = {}) {
       auditScoreMean: { before: mean(scores('before')), after: mean(scores('after')) },
       tellsTotal: { before: comparable.reduce((s, k) => s + pages[k].tells.before.length, 0), after: comparable.reduce((s, k) => s + pages[k].tells.after.length, 0) },
       pixelDiffPct: { median: median(diffVals), min: diffVals.length ? Math.min(...diffVals) : null, max: diffVals.length ? Math.max(...diffVals) : null },
+      pixelDiffContentPct: { median: median(contentVals), min: contentVals.length ? Math.min(...contentVals) : null, max: contentVals.length ? Math.max(...contentVals) : null },
+      theme: themeVerdict(pages),
       functionKept: { ok: keys.filter((k) => pages[k].functionKept.ok).length, of: keys.length },
       pagesMissing: missing,
       excluded,
@@ -1263,11 +1635,11 @@ export async function grade(beforeDir, afterDir, options = {}) {
 }
 
 // ---- CLI -------------------------------------------------------------------------------------------------------------------
-const USAGE = 'Usage: node tests/agent-eval/consistency/grade.mjs <before-dir> <after-dir> [--out <dir>]';
+const USAGE = 'Usage: node tests/agent-eval/consistency/grade.mjs <before-dir> <after-dir> [--out <dir>] [--audit-cli <path>]';
 
 export function formatReport(report) {
   const pad = (s, n) => String(s).padEnd(n);
-  const lines = [pad('page', 22) + pad('type', 10) + pad('audit', 11) + pad('tells', 8) + pad('diff %', 9) + 'function kept'];
+  const lines = [pad('page', 22) + pad('type', 10) + pad('audit', 11) + pad('tells', 8) + pad('diff %', 9) + pad('content %', 11) + 'function kept'];
   for (const [file, p] of Object.entries(report.pages)) {
     const sc = (s) => (p.audit[s] && typeof p.audit[s].score === 'number' ? p.audit[s].score : '-');
     const tl = (t) => (t ? t.length : '-');
@@ -1277,6 +1649,7 @@ export function formatReport(report) {
         pad(`${sc('before')}->${sc('after')}`, 11) +
         pad(`${tl(p.tells.before)}->${tl(p.tells.after)}`, 8) +
         pad(p.pixelDiffPct == null ? '-' : p.pixelDiffPct, 9) +
+        pad(p.pixelDiff ? p.pixelDiff.content : '-', 11) +
         (p.functionKept.ok ? 'yes' : 'NO: ' + p.functionKept.problems.join('; '))
     );
   }
@@ -1290,6 +1663,9 @@ export function formatReport(report) {
     `  total: ${s.consistency.before.consistent}/${s.consistency.before.of} -> ${s.consistency.after.consistent}/${s.consistency.after.of}`,
     `Mean audit score ${s.auditScoreMean.before} -> ${s.auditScoreMean.after}; tells ${s.tellsTotal.before} -> ${s.tellsTotal.after}; function kept ${s.functionKept.ok}/${s.functionKept.of}`
   );
+  if (s.pixelDiffContentPct) lines.push(`Pixel difference, median: ${s.pixelDiffPct.median}% of the whole screen, ${s.pixelDiffContentPct.median}% of the content area`);
+  if (s.theme) lines.push(`theme replaced: ${s.theme.replaced ? 'yes' : 'no'} · accent kept: ${s.theme.accentKept ? 'yes' : 'no'}`);
+  if (report.audit) lines.push(`Audit: ${report.audit.rules == null ? '?' : report.audit.rules} rules, sha256 ${report.audit.sha256 ? report.audit.sha256.slice(0, 12) : '-'}; grader ${report.grader ? report.grader.version : '-'}`);
   if (s.pagesMissing.length) lines.push('Pages missing: ' + s.pagesMissing.join(', '));
   for (const x of s.excluded) lines.push(`Not compared (left out of the totals): ${x.page}: ${x.reason}`);
   return lines.join('\n');
@@ -1298,11 +1674,15 @@ export function formatReport(report) {
 export async function main(argv = process.argv.slice(2)) {
   const args = [];
   let out = null;
+  let auditCli = null;
   let bad = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--out') {
       out = argv[++i];
       if (!out) bad = true;
+    } else if (argv[i] === '--audit-cli') {
+      auditCli = argv[++i];
+      if (!auditCli || !existsSync(auditCli)) bad = true;
     } else args.push(argv[i]);
   }
   const isDir = (d) => {
@@ -1317,7 +1697,7 @@ export async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   try {
-    const report = await grade(args[0], args[1], { outDir: out || undefined });
+    const report = await grade(args[0], args[1], { outDir: out || undefined, ...(auditCli ? { auditCli: resolve(auditCli) } : {}) });
     process.stdout.write(formatReport(report) + '\n');
     return 0;
   } catch (e) {

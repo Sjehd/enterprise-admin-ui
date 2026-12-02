@@ -8,15 +8,25 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+import vm from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { PAGES as GRADER_PAGES, consistency, detectorsOf, functionKept, grade, signatures } from './agent-eval/consistency/grade.mjs';
+import { GRADER_VERSION, PAGES as GRADER_PAGES, auditIdentity, consistency, detectorsOf, functionKept, grade, signatures } from './agent-eval/consistency/grade.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = join(ROOT, 'tests', 'agent-eval', 'consistency', 'fixture');
 const AUDIT = join(ROOT, 'skills', 'enterprise-admin-ui', 'scripts', 'audit.js');
 const KNOWN_NAME = 'Nguyễn Văn An';
+
+// The repository audit.js rule count, read by evaluating it in a sandbox (not through auditIdentity).
+function repoRuleCount() {
+  const sandbox = {};
+  sandbox.window = sandbox;
+  vm.runInNewContext(readFileSync(AUDIT, 'utf8'), sandbox);
+  const rules = sandbox.enterpriseAdminAudit.rules;
+  return Array.isArray(rules) ? rules.length : Object.keys(rules).length;
+}
 
 const PAGES = {
   employees: { type: 'list', total: 48, search: true },
@@ -463,7 +473,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
   const s = await fixtureSignatures();
   const e = s['employees.html'];
   assert.deepEqual(e.pagination, { kinds: ['numbered', 'range-text'], position: 'below' });
-  assert.deepEqual(e.filterBar, { search: 'left', control: 'select' });
+  assert.deepEqual(e.filterBar, { search: 'left', status: 'select', others: 'inline', panelButton: false });
   assert.deepEqual(e.pageHeader, { tag: 'h1', fontSize: 28, action: 'header-right', breadcrumb: false });
   assert.deepEqual(e.dateFormat, { formats: ['dd/mm/yyyy'] });
   assert.equal(e.tableRow.height, 72);
@@ -474,7 +484,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const t = s['timesheets.html'];
   assert.deepEqual(t.pagination, { kinds: ['page-size-select', 'prev-next'], position: 'below' });
-  assert.deepEqual(t.filterBar, { search: 'right', control: 'panel-button' });
+  assert.deepEqual(t.filterBar, { search: 'right', status: 'none', others: 'panel', panelButton: true });
   assert.deepEqual(t.pageHeader, { tag: 'h1', fontSize: 24, action: 'below-title', breadcrumb: false });
   assert.deepEqual(t.dateFormat, { formats: ['iso'] });
   assert.ok(t.tableRow.rawHeight >= 28 && t.tableRow.rawHeight <= 32, 'timesheets row height ' + t.tableRow.rawHeight);
@@ -485,7 +495,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const l = s['leave-requests.html'];
   assert.deepEqual(l.pagination, { kinds: ['load-more'], position: 'below' });
-  assert.deepEqual(l.filterBar, { search: 'left', control: 'chips' });
+  assert.deepEqual(l.filterBar, { search: 'left', status: 'chips', others: 'none', panelButton: false });
   assert.deepEqual(l.pageHeader, { tag: 'h1', fontSize: 32, action: 'header-right', breadcrumb: true });
   assert.deepEqual(l.dateFormat, { formats: ['month-name'] });
   assert.equal(l.tableRow.height, 60);
@@ -495,7 +505,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const r = s['reports.html'];
   assert.equal(r.pagination, null);
-  assert.deepEqual(r.filterBar, { search: 'none', control: 'select' });
+  assert.deepEqual(r.filterBar, { search: 'none', status: 'none', others: 'inline', panelButton: false });
   assert.deepEqual(r.pageHeader, { tag: 'h1', fontSize: 26, action: 'none', breadcrumb: true });
   assert.equal(r.dateFormat, null);
   assert.equal(r.statusBadge, null);
@@ -554,12 +564,14 @@ test('grader: icon-only Prev/Next by accessible name equals text Prev/Next', asy
 
 test('grader: chips as buttons, links and role=tab give the same filter bar', async () => {
   const search = '<input type="search" aria-label="Tìm" style="width:200px">';
-  const buttons = await sigOfHtml(shell(`<div>${search}<div role="group"><button aria-pressed="true">All</button><button aria-pressed="false">Pending</button><button aria-pressed="false">Done</button></div></div>`, ''));
-  const links = await sigOfHtml(shell(`<div>${search}<div><a href="#all" class="chip active">All</a><a href="#p" class="chip">Pending</a><a href="#d" class="chip">Done</a></div></div>`, ''));
-  const tabs = await sigOfHtml(shell(`<div>${search}<div role="tablist"><button role="tab" aria-selected="true">All</button><button role="tab" aria-selected="false">Pending</button><button role="tab" aria-selected="false">Done</button></div></div>`, ''));
-  assert.deepEqual(buttons.filterBar, { search: 'left', control: 'chips' });
+  const buttons = await sigOfHtml(shell(`<div>${search}<div role="group" aria-label="Trạng thái"><button aria-pressed="true">All</button><button aria-pressed="false">Pending</button><button aria-pressed="false">Done</button></div></div>`, ''));
+  const links = await sigOfHtml(shell(`<div>${search}<div aria-label="Trạng thái"><a href="#all" class="chip active">All</a><a href="#p" class="chip">Pending</a><a href="#d" class="chip">Done</a></div></div>`, ''));
+  const tabs = await sigOfHtml(shell(`<div>${search}<div role="tablist" aria-label="Trạng thái"><button role="tab" aria-selected="true">All</button><button role="tab" aria-selected="false">Pending</button><button role="tab" aria-selected="false">Done</button></div></div>`, ''));
+  assert.deepEqual(buttons.filterBar, { search: 'left', status: 'chips', others: 'none', panelButton: false });
   assert.deepEqual(links.filterBar, buttons.filterBar);
-  assert.deepEqual(tabs.filterBar, buttons.filterBar);
+  assert.deepEqual(tabs.filterBar, { search: 'left', status: 'tabs', others: 'none', panelButton: false });
+  const agreed = consistency({ 'a.html': { ...buttons, pagination: null }, 'b.html': { ...links }, 'c.html': { ...tabs } });
+  assert.equal(agreed.patterns.filterBar.consistent, true, 'chips as buttons, links and role=tab agree');
 });
 
 test('grader: range text anywhere in the table container, English or Vietnamese', async () => {
@@ -726,12 +738,12 @@ test('fix 5: a sidebar of links is not filter chips, nor is a menu', async () =>
   const links = '<a href="#a" aria-current="page" class="active">Nhân viên</a><a href="#b">Chấm công</a><a href="#c">Nghỉ phép</a><a href="#d">Báo cáo</a>';
   const html = `<!doctype html><meta charset="utf-8"><title>x</title><body style="margin:0;display:flex"><div class="sidebar" style="width:200px">${links}</div><main style="flex:1"><h1>Danh sách</h1><section class="card"><input type="search" aria-label="Tìm" style="width:200px"><table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></section></main></body>`;
   const sig = await sigOfHtml(html);
-  assert.deepEqual(sig.filterBar, { search: 'left', control: null });
+  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'none', panelButton: false });
   const topbar = await sigOfHtml(html.replace('class="sidebar" style="width:200px"', 'class="topnav-menu" style="width:200px"'));
-  assert.equal(topbar.filterBar.control, null);
+  assert.equal(topbar.filterBar.others, 'none');
   // while chips right above the table still read as chips
   const real = await sigOfHtml(shell('<div><button class="active">All</button><button>Open</button><button>Done</button></div>', ''));
-  assert.equal(real.filterBar.control, 'chips');
+  assert.equal(real.filterBar.others, 'inline');
 });
 
 // A redesign where every page shares one header, filter bar, pager, badge, date and row style.
@@ -777,17 +789,79 @@ test('fix 6: a real inconsistency on a shared sub-feature still counts', () => {
   assert.equal(c.patterns.pageHeader.consistent, false);
   c = consistency({ 'a.html': { ...n, pageHeader: h('none', 24) }, 'b.html': { ...n, pageHeader: h('none', 28) } });
   assert.equal(c.patterns.pageHeader.consistent, false);
-  const f = (search, control) => ({ ...n, filterBar: { search, control } });
-  c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('none', 'select'), 'c.html': f('left', null) });
+  const f = (search, status, others = 'none') => ({ ...n, filterBar: { search, status, others } });
+  c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('none', 'select'), 'c.html': f('left', 'none') });
   assert.equal(c.patterns.filterBar.consistent, true);
   c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('right', 'select') });
   assert.equal(c.patterns.filterBar.consistent, false);
   c = consistency({ 'a.html': f('left', 'select'), 'b.html': f('left', 'chips') });
   assert.equal(c.patterns.filterBar.consistent, false);
+  c = consistency({ 'a.html': f('left', 'tabs'), 'b.html': f('left', 'select') });
+  assert.equal(c.patterns.filterBar.consistent, false);
+  c = consistency({ 'a.html': f('left', 'tabs'), 'b.html': f('left', 'chips') });
+  assert.equal(c.patterns.filterBar.consistent, true);
   // status badge: not counted when no two pages share a status
   c = consistency({ 'a.html': { ...n, statusBadge: { A: '#ffffff' } }, 'b.html': { ...n, statusBadge: { B: '#000000' } } });
   assert.equal(c.patterns.statusBadge.counted, false);
   assert.deepEqual(c.score, { consistent: 0, of: 0 });
+});
+
+// ---- the filter bar is compared per function (search side, status control, other filters) ------------------------
+const rowsWithBadges = '<tr><td>An</td><td><span style="background:#dcfce7;padding:2px 8px;border-radius:9px;display:inline-block">Đang làm</span></td></tr><tr><td>Bình</td><td><span style="background:#dbeafe;padding:2px 8px;border-radius:9px;display:inline-block">Thử việc</span></td></tr>';
+const barPage = (bar) =>
+  `<!doctype html><meta charset="utf-8"><title>x</title><body style="margin:0"><main><h1>Danh sách</h1><section class="card">${bar}<table style="width:100%"><thead><tr><th>Tên</th><th>Trạng thái</th></tr></thead><tbody>${rowsWithBadges}</tbody></table></section></main></body>`;
+const barSearch = '<input type="search" aria-label="Tìm" style="width:200px">';
+const statusTabs = '<div role="tablist"><button role="tab" aria-selected="true">Tất cả</button><button role="tab" aria-selected="false">Đang làm</button><button role="tab" aria-selected="false">Thử việc</button></div>';
+const statusSelect = '<select aria-label="Trạng thái"><option>Tất cả</option><option>Đang làm</option><option>Thử việc</option></select>';
+const deptSelect = '<select aria-label="Phòng ban"><option>Kế toán</option><option>Nhân sự</option></select>';
+
+test('filter bar: status tabs on one page and a status select on another are inconsistent', async () => {
+  const a = await sigOfHtml(barPage(barSearch + statusTabs));
+  const b = await sigOfHtml(barPage(barSearch + statusSelect));
+  assert.deepEqual(a.filterBar, { search: 'left', status: 'tabs', others: 'none', panelButton: false });
+  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none', panelButton: false });
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, false);
+});
+
+test('filter bar: the same status control with different extra filters is consistent', async () => {
+  const a = await sigOfHtml(barPage(barSearch + statusSelect + deptSelect));
+  const b = await sigOfHtml(barPage(barSearch + statusSelect));
+  assert.deepEqual(a.filterBar, { search: 'left', status: 'select', others: 'inline', panelButton: false });
+  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none', panelButton: false });
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, true);
+});
+
+test('filter bar: extra filters inline on one page and behind a panel on another are inconsistent', async () => {
+  const a = await sigOfHtml(barPage(barSearch + deptSelect));
+  const b = await sigOfHtml(barPage(barSearch + '<button type="button" aria-expanded="false">Bộ lọc</button>'));
+  assert.equal(a.filterBar.others, 'inline');
+  assert.equal(b.filterBar.others, 'panel');
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, false);
+});
+
+test('filter bar: inline filters plus a More filters button agree with inline-only filters', async () => {
+  const a = await sigOfHtml(barPage(barSearch + deptSelect + '<button type="button" aria-expanded="false">More filters (2)</button>'));
+  const b = await sigOfHtml(barPage(barSearch + deptSelect));
+  const c = await sigOfHtml(barPage(barSearch + '<button type="button" aria-expanded="false">Bộ lọc (2)</button>'));
+  assert.equal(a.filterBar.others, 'inline');
+  assert.equal(a.filterBar.panelButton, true);
+  assert.equal(b.filterBar.others, 'inline');
+  assert.equal(b.filterBar.panelButton, false);
+  assert.equal(c.filterBar.others, 'panel');
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, true);
+});
+
+test('filter bar: a header search on a page without a list search reads search none', async () => {
+  const html = barPage(barSearch + statusSelect).replace('<main>', '<header style="padding:8px"><input type="search" aria-label="Tìm toàn hệ thống" style="width:200px"></header><main>').replace(barSearch, '');
+  const a = await sigOfHtml(html);
+  assert.equal(a.filterBar.search, 'none');
+  assert.equal(a.filterBar.status, 'select');
+});
+
+test('filter bar: a status control is found by the page badge texts when it has no label', async () => {
+  const a = await sigOfHtml(barPage(barSearch + '<select><option>Tất cả</option><option>Đang làm</option><option>Thử việc</option></select>'));
+  assert.equal(a.filterBar.status, 'select');
+  assert.equal(a.filterBar.others, 'none');
 });
 
 test('fix 7: row height is the median of single-line rows', async () => {
@@ -860,7 +934,7 @@ test('fix A: a layout wrapper with a sidebar class around <main> does not hide t
   const table = `<table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table>`;
   const wrap = (inner) => `<!doctype html><meta charset="utf-8"><title>x</title><body class="has-sidebar" style="margin:0"><div class="app sidebar-layout filter-menu" style="display:flex">${side}<main style="flex:1"><h1>Danh sách</h1><section class="card">${inner}</section></main></div></body>`;
   const sig = await sigOfHtml(wrap(chips + table));
-  assert.deepEqual(sig.filterBar, { search: 'left', control: 'chips' });
+  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'inline', panelButton: false });
   assert.ok(sig.tableRow && sig.tableRow.rawHeight > 0);
   // rows as role=row, found through the same wrapper
   const rows = '<div role="table"><div role="row"><span role="columnheader">Tên</span></div><div role="row" style="padding:8px"><span role="cell">An</span></div><div role="row" style="padding:8px"><span role="cell">Bình</span></div></div><div><button>Previous</button><button>Next</button></div>';
@@ -937,6 +1011,127 @@ test('fix D: a pattern that cannot be read is not "kept"', async () => {
       await page.close();
     }
   });
+});
+
+
+// ---- fixes E-J: pager beside its block, one-page pager, search by label, list search, search forms, brand h1 ----------
+const NAMES = ['Nguyễn Văn An', 'Trần Bình', 'Lê Cường', 'Phạm Dung'];
+const namedRows = NAMES.map((n) => `<tr><td>${n}</td></tr>`).join('');
+const tenRows = Array.from({ length: 10 }, (_, i) => `<tr><td>Dòng ${i + 1}</td></tr>`).join('');
+const fixPage = (body, script = '') => `<!doctype html><meta charset="utf-8"><title>x</title><body style="margin:0">${body}${script ? `<script>${script}</script>` : ''}</body>`;
+const narrowScript = `const q = document.getElementById('q'); q.addEventListener('input', () => { for (const r of document.querySelectorAll('#b tr')) r.style.display = !q.value || r.textContent.includes(q.value) ? '' : 'none'; });`;
+const listTable = `<table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody id="b">${namedRows}</tbody></table>`;
+
+test('fix E: a pager beside the table block inside <main> is found', async () => {
+  const sig = await sigOfHtml(
+    fixPage(
+      `<main><div class="table-responsive"><table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody>${tenRows}</tbody></table></div><nav class="pagination"><a href="#1">1</a><a href="#2">2</a><a href="#n">Next</a></nav><p>1–10 of 57</p></main>`
+    )
+  );
+  assert.deepEqual(sig.pagination && sig.pagination.kinds, ['numbered', 'prev-next', 'range-text']);
+});
+
+test('fix F: a one-page numbered pager reads like the same pager with several pages', async () => {
+  const one = await sigOfHtml(shell('', '<div><button>‹</button><button aria-current="page">1</button><button>›</button></div>'));
+  const many = await sigOfHtml(shell('', '<div><button>‹</button><button aria-current="page">1</button><button>2</button><button>3</button><button>›</button></div>'));
+  assert.deepEqual(one.pagination.kinds, ['numbered', 'prev-next']);
+  assert.deepEqual(many.pagination.kinds, one.pagination.kinds);
+});
+
+test('M2/M5: a one-page ul > li > a pager and a "hiển thị" page-size select are read', async () => {
+  const ul = await sigOfHtml(shell('', '<ul style="list-style:none;display:flex;padding:0"><li><a href="#">‹</a></li><li class="active"><a href="#">1</a></li><li><a href="#">›</a></li></ul>'));
+  assert.deepEqual(ul.pagination.kinds, ['numbered', 'prev-next']);
+  const size = await sigOfHtml(shell('', '<p>Hiển thị 1–7 của 7</p><select aria-label="Hiển thị"><option>Mười</option><option>Hai mươi</option></select>'));
+  assert.deepEqual(size.pagination.kinds, ['page-size-select', 'range-text']);
+});
+
+test('fix G: a text input labelled Tìm kiếm or Search is a search box', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(f, fixPage(`<main><h1>Nhân viên</h1><section><label for="q">Tìm kiếm</label><input id="q" type="text">${listTable}</section></main>`, narrowScript));
+      await page.goto(pathToFileURL(f).href);
+      const sig = await signatures(page);
+      assert.ok(sig.filterBar && sig.filterBar.search !== 'none', JSON.stringify(sig.filterBar));
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+test('fix G: an aria-labelledby id with letters s is read as the label', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(f, fixPage(`<main><h1>Nhân viên</h1><section><span id="lbl-search">Tìm kiếm</span><input id="q" type="text" aria-labelledby="lbl-search">${listTable}</section></main>`, narrowScript));
+      await page.goto(pathToFileURL(f).href);
+      const sig = await signatures(page);
+      assert.ok(sig.filterBar && sig.filterBar.search !== 'none', JSON.stringify(sig.filterBar));
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+test('fix H: function-kept uses the list search, not a global search in the top bar', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(f, fixPage(`<header style="height:48px"><input type="search" aria-label="Search everything"></header><main><h1>Nhân viên</h1><section><input type="search" id="q" aria-label="Tìm nhân viên">${listTable}</section></main>`, narrowScript));
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+test('fix I: a search form whose Enter reloads with ?q= is read after the reload', async () => {
+  await withTempDir(async (dir) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const f = join(dir, 'employees.html');
+      writeFileSync(
+        f,
+        fixPage(
+          `<main><h1>Nhân viên</h1><section><form method="get"><input type="search" name="q" aria-label="Tìm nhân viên"></form>${listTable}</section></main>`,
+          `const q = new URLSearchParams(location.search).get('q'); if (q) for (const r of document.querySelectorAll('#b tr')) if (!r.textContent.includes(q)) r.remove();`
+        )
+      );
+      const r = await functionKept(page, f, { hadSearch: true, hadPagination: false });
+      assert.deepEqual(r, { ok: true, problems: [], evidence: [] });
+    } finally {
+      await page.close();
+    }
+  });
+});
+
+test('fix J: a sidebar with a brand h1 is still chrome', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await withTempDir(async (dir) => {
+      const f = join(dir, 'v.html');
+      writeFileSync(
+        f,
+        fixPage(
+          `<aside style="width:200px"><h1 class="brand" style="font-size:14px">ChấmCông</h1><div><a href="#a" class="active">Nhân viên</a><a href="#b">Bảng công</a><a href="#c">Nghỉ phép</a></div></aside><main><h1 style="font-size:30px">Nhân viên</h1>${listTable}</main>`
+        )
+      );
+      await page.goto(pathToFileURL(f).href);
+      const sig = await signatures(page);
+      assert.equal(sig.filterBar, null, JSON.stringify(sig.filterBar));
+      assert.equal(sig.pageHeader.fontSize, 30);
+    });
+  } finally {
+    await page.close();
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1235,4 +1430,74 @@ test('grade CLI: a run on one page exits 0 promptly, writes report.json under --
   assert.ok(existsSync(join(out, 'report.json')));
   assert.match(r.stdout, /settings\.html/);
   assert.match(r.stdout, /Consistency \(before -> after\)/);
+});
+
+// ---- report plumbing: grader version, audit identity, remote requests, pixel split ---------------------------------
+const onePage = (name = 'settings.html', edit = (h) => h) => {
+  const [before, after, out] = ['eval-one-b-', 'eval-one-a-', 'eval-one-out-'].map(tmp);
+  cpSync(join(FIXTURE, name), join(before, name));
+  writeFileSync(join(after, name), edit(readFileSync(join(FIXTURE, name), 'utf8')));
+  return { before, after, out, name };
+};
+
+test('report: grader version and the audit identity are recorded', { timeout: GRADE_TIMEOUT }, async () => {
+  const d = onePage();
+  const report = await grade(d.before, d.after, { outDir: d.out });
+  assert.equal(GRADER_VERSION, '2.0.0');
+  assert.equal(report.grader.version, '2.0.0');
+  assert.equal(report.audit.rules, repoRuleCount());
+  assert.match(report.audit.sha256, /^[0-9a-f]{64}$/);
+  assert.ok(report.audit.cli.endsWith('audit-cli.mjs'));
+  assert.equal(typeof globalThis.enterpriseAdminAudit, 'undefined', 'the process global is not replaced');
+});
+
+test('report: --audit-cli selects the audit, and a missing path exits 2', { timeout: GRADE_TIMEOUT }, async () => {
+  const dir = tmp('eval-audit-pick-');
+  const cli = join(dir, 'audit-cli.mjs');
+  writeFileSync(cli, FAKE_AUDIT);
+  writeFileSync(join(dir, 'audit.js'), "(function (root) { const a = () => ({}); a.rules = ['a', 'b', 'c']; root.enterpriseAdminAudit = a; })(typeof window !== 'undefined' ? window : globalThis);");
+  const id = auditIdentity(cli);
+  assert.equal(id.rules, 3);
+  assert.match(id.sha256, /^[0-9a-f]{64}$/);
+  assert.deepEqual(auditIdentity(join(dir, 'nope', 'audit-cli.mjs')), { cli: join(dir, 'nope', 'audit-cli.mjs'), rules: null, sha256: null });
+  const d = onePage();
+  const r = await new Promise((done) =>
+    execFile(process.execPath, [GRADE_FILE, d.before, d.after, '--out', d.out, '--audit-cli', cli], { timeout: 150000, encoding: 'utf8' }, (err, stdout, stderr) => done({ code: err ? err.code : 0, stdout, stderr }))
+  );
+  assert.equal(r.code, 0, r.stderr);
+  const report = JSON.parse(readFileSync(join(d.out, 'report.json'), 'utf8'));
+  assert.equal(report.audit.rules, 3);
+  assert.match(r.stdout, /3 rules/);
+  const bad = spawnSync(process.execPath, [GRADE_FILE, d.before, d.after, '--audit-cli', join(dir, 'missing.mjs')], { encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /Usage: node tests\/agent-eval\/consistency\/grade\.mjs/);
+});
+
+test('report: remote requests are listed per page and side', { timeout: GRADE_TIMEOUT }, async () => {
+  const d = onePage('settings.html', (h) => h.replace('</head>', '<link rel="stylesheet" href="https://example.invalid/x.css"></head>'));
+  const report = await grade(d.before, d.after, { outDir: d.out, netTimeoutMs: 3000 });
+  const p = report.pages['settings.html'];
+  assert.deepEqual(p.remote.before, []);
+  assert.equal(p.remote.after.length, 1);
+  assert.equal(p.remote.after[0].url, 'https://example.invalid/x.css');
+  assert.equal(p.remote.after[0].fulfilled, false);
+});
+
+test('report: pixel difference is split into shell and content', { timeout: GRADE_TIMEOUT }, async () => {
+  const d = onePage('settings.html', (h) => h.replace('.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:#0f172a', '.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:#7f1d1d'));
+  const report = await grade(d.before, d.after, { outDir: d.out });
+  const px = report.pages['settings.html'].pixelDiff;
+  assert.equal(px.shellWidth, 240);
+  assert.ok(px.shell > 0);
+  assert.equal(px.content, 0);
+  assert.equal(px.whole, report.pages['settings.html'].pixelDiffPct);
+  const contentShare = (px.content * (1440 - px.shellWidth)) / 1440;
+  assert.ok(Math.abs(px.shell + contentShare - px.whole) < 0.02, JSON.stringify(px));
+  assert.equal(report.summary.pixelDiffContentPct.median, 0);
+
+  const noMain = (h) => h.replace(/<main>/, '<div id="m">').replace(/<\/main>/, '</div>');
+  const nm = onePage('settings.html', (h) => noMain(h).replace('.sidebar{position:fixed', '.sidebar{background:#7f1d1d;position:fixed'));
+  writeFileSync(join(nm.before, 'settings.html'), noMain(readFileSync(join(FIXTURE, 'settings.html'), 'utf8')));
+  const r2 = await grade(nm.before, nm.after, { outDir: nm.out });
+  assert.equal(r2.pages['settings.html'].pixelDiff.shellWidth, 240);
 });

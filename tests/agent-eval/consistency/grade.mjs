@@ -8,9 +8,11 @@
 // Nothing here throws on unusual markup. An absent pattern is `null`; a pattern whose extractor failed is
 // `{ error }`, which consistency() reports as unreadable and never counts as consistent.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 import { chromium } from 'playwright';
 
 export const PAGES = {
@@ -1063,11 +1065,42 @@ function detect() {
 // The three detectors of one loaded page: { greeting, hueBuckets, avatarNonPerson }.
 export const detectorsOf = (page) => page.evaluate(detect);
 
+// ---- which grader and which audit made a report -----------------------------------------------------------------------------
+export const GRADER_VERSION = '2.0.0';
+
+// The audit.js next to an audit-cli.mjs: its rule count and the sha256 of its bytes. It is evaluated in a node:vm sandbox, so
+// this process's own `enterpriseAdminAudit` is never replaced. Anything unreadable gives null for the field.
+export function auditIdentity(cli) {
+  const id = { cli: String(cli), rules: null, sha256: null };
+  let src;
+  try {
+    src = readFileSync(join(dirname(resolve(String(cli))), 'audit.js'));
+  } catch {
+    return id;
+  }
+  id.sha256 = createHash('sha256').update(src).digest('hex');
+  try {
+    const sandbox = {};
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(src.toString('utf8'), sandbox, { timeout: 5000 });
+    const rules = sandbox.enterpriseAdminAudit && sandbox.enterpriseAdminAudit.rules;
+    if (Array.isArray(rules)) id.rules = rules.length;
+    else if (rules && typeof rules === 'object') id.rules = Object.keys(rules).length;
+  } catch {
+    // rules stay null
+  }
+  return id;
+}
+
 // ---- pixel difference, in a blank page ------------------------------------------------------------------------------------
-async function pixelDiff(page, a, b) {
+// Returns { whole, shell, content, shellWidth }, in percent: whole is the share of the whole first screen that changed; shell
+// is the changed pixels left of shellWidth, as a share of the whole screen; content is the changed pixels from shellWidth on,
+// as a share of that area alone.
+async function pixelDiff(page, a, b, shellWidth = 240) {
   await page.setContent('<!doctype html><body></body>');
   const r = await page.evaluate(
-    async ([x, y, threshold]) => {
+    async ([x, y, threshold, sw]) => {
       const load = (b64) =>
         new Promise((res, rej) => {
           const im = new Image();
@@ -1091,24 +1124,35 @@ async function pixelDiff(page, a, b) {
       const ow = Math.min(ia.width, ib.width);
       const oh = Math.min(ia.height, ib.height);
       let changed = 0;
+      let shellChanged = 0;
       for (let py = 0; py < H; py++) {
         for (let px = 0; px < W; px++) {
           if (px >= ow || py >= oh) {
             changed++;
+            if (px < sw) shellChanged++;
             continue;
           }
           const i = (py * W + px) * 4;
           const dr = da[i] - db[i];
           const dg = da[i + 1] - db[i + 1];
           const dbl = da[i + 2] - db[i + 2];
-          if (Math.sqrt(dr * dr + dg * dg + dbl * dbl) > threshold) changed++;
+          if (Math.sqrt(dr * dr + dg * dg + dbl * dbl) > threshold) {
+            changed++;
+            if (px < sw) shellChanged++;
+          }
         }
       }
-      return { changed, total: W * H };
+      return { changed, shellChanged, total: W * H, W, H };
     },
-    [a.toString('base64'), b.toString('base64'), PIXEL_THRESHOLD]
+    [a.toString('base64'), b.toString('base64'), PIXEL_THRESHOLD, shellWidth]
   );
-  return round2((r.changed / r.total) * 100);
+  const contentArea = Math.max(0, r.W - shellWidth) * r.H;
+  return {
+    whole: round2((r.changed / r.total) * 100),
+    shell: round2((r.shellChanged / r.total) * 100),
+    content: contentArea ? round2(((r.changed - r.shellChanged) / contentArea) * 100) : 0,
+    shellWidth,
+  };
 }
 
 async function launch() {
@@ -1132,19 +1176,31 @@ function guarded(ms, label, work) {
 // opens a new one. Requests to http(s) hosts are answered by Node with a time limit, so a hanging link cannot stall a page.
 function browserEnv(browser, { netTimeoutMs, callTimeoutMs }) {
   let ctx = null;
+  const remote = new WeakMap(); // page -> every http(s) request it made, { url, fulfilled }
   return {
+    remoteOf: (page) => (page && remote.get(page)) || [],
     async page() {
       if (!ctx) {
         ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
         await ctx.route(/^https?:\/\//, async (route) => {
+          let list = null;
+          try {
+            list = remote.get(route.request().frame().page());
+          } catch {
+            // a request without a frame is not listed
+          }
+          const entry = { url: route.request().url(), fulfilled: false };
+          if (list) list.push(entry);
           try {
             await route.fulfill({ response: await route.fetch({ timeout: netTimeoutMs }) });
+            entry.fulfilled = true;
           } catch {
             await route.abort().catch(() => {});
           }
         });
       }
       const p = await ctx.newPage();
+      remote.set(p, []);
       p.setDefaultTimeout(callTimeoutMs);
       p.setDefaultNavigationTimeout(callTimeoutMs);
       return p;
@@ -1168,7 +1224,7 @@ const isWedge = (message) => /timeout|timed out/i.test(String(message));
 
 // One page on one side: signatures, detectors and both screenshots. Never throws.
 async function captureSide(env, file, name, outDir, side, guardMs) {
-  const res = { sigs: null, detectors: null, shot: null, error: null };
+  const res = { sigs: null, detectors: null, shot: null, shellWidth: null, remote: [], error: null };
   let page = null;
   let wedged = false;
   try {
@@ -1182,6 +1238,12 @@ async function captureSide(env, file, name, outDir, side, guardMs) {
       await settle(page);
       res.sigs = await signatures(page);
       res.detectors = await detectorsOf(page).catch(() => null);
+      res.shellWidth = await page
+        .evaluate(() => {
+          const m = document.querySelector('main');
+          return m ? Math.round(m.getBoundingClientRect().left) : null;
+        })
+        .catch(() => null);
       const dir = join(outDir, 'screens', side);
       mkdirSync(dir, { recursive: true });
       const stem = name.replace(/\.html?$/i, '');
@@ -1194,6 +1256,7 @@ async function captureSide(env, file, name, outDir, side, guardMs) {
     wedged = isWedge(res.error);
     res.shot = null;
   }
+  res.remote = env.remoteOf(page).map((r) => ({ ...r }));
   if (page || wedged) await env.release(page, wedged);
   return res;
 }
@@ -1271,7 +1334,8 @@ export async function grade(beforeDir, afterDir, options = {}) {
           const b = cap.after[n] && cap.after[n].shot;
           if (!a || !b) continue;
           try {
-            diffs[n] = await guarded(o.pageGuardMs, 'pixel diff', () => pixelDiff(blank, a, b));
+            const sw = cap.before[n].shellWidth;
+            diffs[n] = await guarded(o.pageGuardMs, 'pixel diff', () => pixelDiff(blank, a, b, Number.isFinite(sw) && sw >= 0 ? sw : 240));
           } catch {
             diffs[n] = null;
           }
@@ -1331,7 +1395,9 @@ export async function grade(beforeDir, afterDir, options = {}) {
         before: tellsOf(audits.before[n], cap.before[n] && cap.before[n].detectors, PAGES[n]),
         after: reason ? null : tellsOf(audits.after[n], cap.after[n] && cap.after[n].detectors, PAGES[n]),
       },
-      pixelDiffPct: n in diffs ? diffs[n] : null,
+      pixelDiffPct: diffs[n] ? diffs[n].whole : null,
+      pixelDiff: diffs[n] || null,
+      remote: { before: (cap.before[n] && cap.before[n].remote) || [], after: (cap.after[n] && cap.after[n].remote) || [] },
       functionKept: kept,
     };
   }
@@ -1341,7 +1407,10 @@ export async function grade(beforeDir, afterDir, options = {}) {
   const comparable = keys.filter((k) => !excluded.some((x) => x.page === k));
   const scores = (side) => comparable.map((k) => pages[k].audit[side] && pages[k].audit[side].score).filter((s) => typeof s === 'number');
   const diffVals = keys.map((k) => pages[k].pixelDiffPct).filter((d) => typeof d === 'number');
+  const contentVals = keys.map((k) => pages[k].pixelDiff && pages[k].pixelDiff.content).filter((d) => typeof d === 'number');
   const report = {
+    grader: { version: GRADER_VERSION },
+    audit: auditIdentity(o.auditCli),
     consistency: cons,
     pages,
     summary: {
@@ -1349,6 +1418,7 @@ export async function grade(beforeDir, afterDir, options = {}) {
       auditScoreMean: { before: mean(scores('before')), after: mean(scores('after')) },
       tellsTotal: { before: comparable.reduce((s, k) => s + pages[k].tells.before.length, 0), after: comparable.reduce((s, k) => s + pages[k].tells.after.length, 0) },
       pixelDiffPct: { median: median(diffVals), min: diffVals.length ? Math.min(...diffVals) : null, max: diffVals.length ? Math.max(...diffVals) : null },
+      pixelDiffContentPct: { median: median(contentVals), min: contentVals.length ? Math.min(...contentVals) : null, max: contentVals.length ? Math.max(...contentVals) : null },
       functionKept: { ok: keys.filter((k) => pages[k].functionKept.ok).length, of: keys.length },
       pagesMissing: missing,
       excluded,
@@ -1360,11 +1430,11 @@ export async function grade(beforeDir, afterDir, options = {}) {
 }
 
 // ---- CLI -------------------------------------------------------------------------------------------------------------------
-const USAGE = 'Usage: node tests/agent-eval/consistency/grade.mjs <before-dir> <after-dir> [--out <dir>]';
+const USAGE = 'Usage: node tests/agent-eval/consistency/grade.mjs <before-dir> <after-dir> [--out <dir>] [--audit-cli <path>]';
 
 export function formatReport(report) {
   const pad = (s, n) => String(s).padEnd(n);
-  const lines = [pad('page', 22) + pad('type', 10) + pad('audit', 11) + pad('tells', 8) + pad('diff %', 9) + 'function kept'];
+  const lines = [pad('page', 22) + pad('type', 10) + pad('audit', 11) + pad('tells', 8) + pad('diff %', 9) + pad('content %', 11) + 'function kept'];
   for (const [file, p] of Object.entries(report.pages)) {
     const sc = (s) => (p.audit[s] && typeof p.audit[s].score === 'number' ? p.audit[s].score : '-');
     const tl = (t) => (t ? t.length : '-');
@@ -1374,6 +1444,7 @@ export function formatReport(report) {
         pad(`${sc('before')}->${sc('after')}`, 11) +
         pad(`${tl(p.tells.before)}->${tl(p.tells.after)}`, 8) +
         pad(p.pixelDiffPct == null ? '-' : p.pixelDiffPct, 9) +
+        pad(p.pixelDiff ? p.pixelDiff.content : '-', 11) +
         (p.functionKept.ok ? 'yes' : 'NO: ' + p.functionKept.problems.join('; '))
     );
   }
@@ -1387,6 +1458,8 @@ export function formatReport(report) {
     `  total: ${s.consistency.before.consistent}/${s.consistency.before.of} -> ${s.consistency.after.consistent}/${s.consistency.after.of}`,
     `Mean audit score ${s.auditScoreMean.before} -> ${s.auditScoreMean.after}; tells ${s.tellsTotal.before} -> ${s.tellsTotal.after}; function kept ${s.functionKept.ok}/${s.functionKept.of}`
   );
+  if (s.pixelDiffContentPct) lines.push(`Pixel difference, median: ${s.pixelDiffPct.median}% of the whole screen, ${s.pixelDiffContentPct.median}% of the content area`);
+  if (report.audit) lines.push(`Audit: ${report.audit.rules == null ? '?' : report.audit.rules} rules, sha256 ${report.audit.sha256 ? report.audit.sha256.slice(0, 12) : '-'}; grader ${report.grader ? report.grader.version : '-'}`);
   if (s.pagesMissing.length) lines.push('Pages missing: ' + s.pagesMissing.join(', '));
   for (const x of s.excluded) lines.push(`Not compared (left out of the totals): ${x.page}: ${x.reason}`);
   return lines.join('\n');
@@ -1395,11 +1468,15 @@ export function formatReport(report) {
 export async function main(argv = process.argv.slice(2)) {
   const args = [];
   let out = null;
+  let auditCli = null;
   let bad = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--out') {
       out = argv[++i];
       if (!out) bad = true;
+    } else if (argv[i] === '--audit-cli') {
+      auditCli = argv[++i];
+      if (!auditCli || !existsSync(auditCli)) bad = true;
     } else args.push(argv[i]);
   }
   const isDir = (d) => {
@@ -1414,7 +1491,7 @@ export async function main(argv = process.argv.slice(2)) {
     return 2;
   }
   try {
-    const report = await grade(args[0], args[1], { outDir: out || undefined });
+    const report = await grade(args[0], args[1], { outDir: out || undefined, ...(auditCli ? { auditCli: resolve(auditCli) } : {}) });
     process.stdout.write(formatReport(report) + '\n');
     return 0;
   } catch (e) {

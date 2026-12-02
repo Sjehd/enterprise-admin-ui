@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { PAGES as GRADER_PAGES, consistency, detectorsOf, functionKept, grade, signatures } from './agent-eval/consistency/grade.mjs';
+import { GRADER_VERSION, PAGES as GRADER_PAGES, auditIdentity, consistency, detectorsOf, functionKept, grade, signatures } from './agent-eval/consistency/grade.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = join(ROOT, 'tests', 'agent-eval', 'consistency', 'fixture');
@@ -1394,4 +1394,74 @@ test('grade CLI: a run on one page exits 0 promptly, writes report.json under --
   assert.ok(existsSync(join(out, 'report.json')));
   assert.match(r.stdout, /settings\.html/);
   assert.match(r.stdout, /Consistency \(before -> after\)/);
+});
+
+// ---- report plumbing: grader version, audit identity, remote requests, pixel split ---------------------------------
+const onePage = (name = 'settings.html', edit = (h) => h) => {
+  const [before, after, out] = ['eval-one-b-', 'eval-one-a-', 'eval-one-out-'].map(tmp);
+  cpSync(join(FIXTURE, name), join(before, name));
+  writeFileSync(join(after, name), edit(readFileSync(join(FIXTURE, name), 'utf8')));
+  return { before, after, out, name };
+};
+
+test('report: grader version and the audit identity are recorded', { timeout: GRADE_TIMEOUT }, async () => {
+  const d = onePage();
+  const report = await grade(d.before, d.after, { outDir: d.out });
+  assert.equal(GRADER_VERSION, '2.0.0');
+  assert.equal(report.grader.version, '2.0.0');
+  assert.equal(report.audit.rules, 22);
+  assert.match(report.audit.sha256, /^[0-9a-f]{64}$/);
+  assert.ok(report.audit.cli.endsWith('audit-cli.mjs'));
+  assert.equal(typeof globalThis.enterpriseAdminAudit, 'undefined', 'the process global is not replaced');
+});
+
+test('report: --audit-cli selects the audit, and a missing path exits 2', { timeout: GRADE_TIMEOUT }, async () => {
+  const dir = tmp('eval-audit-pick-');
+  const cli = join(dir, 'audit-cli.mjs');
+  writeFileSync(cli, FAKE_AUDIT);
+  writeFileSync(join(dir, 'audit.js'), "(function (root) { const a = () => ({}); a.rules = ['a', 'b', 'c']; root.enterpriseAdminAudit = a; })(typeof window !== 'undefined' ? window : globalThis);");
+  const id = auditIdentity(cli);
+  assert.equal(id.rules, 3);
+  assert.match(id.sha256, /^[0-9a-f]{64}$/);
+  assert.deepEqual(auditIdentity(join(dir, 'nope', 'audit-cli.mjs')), { cli: join(dir, 'nope', 'audit-cli.mjs'), rules: null, sha256: null });
+  const d = onePage();
+  const r = await new Promise((done) =>
+    execFile(process.execPath, [GRADE_FILE, d.before, d.after, '--out', d.out, '--audit-cli', cli], { timeout: 150000, encoding: 'utf8' }, (err, stdout, stderr) => done({ code: err ? err.code : 0, stdout, stderr }))
+  );
+  assert.equal(r.code, 0, r.stderr);
+  const report = JSON.parse(readFileSync(join(d.out, 'report.json'), 'utf8'));
+  assert.equal(report.audit.rules, 3);
+  assert.match(r.stdout, /3 rules/);
+  const bad = spawnSync(process.execPath, [GRADE_FILE, d.before, d.after, '--audit-cli', join(dir, 'missing.mjs')], { encoding: 'utf8' });
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /Usage: node tests\/agent-eval\/consistency\/grade\.mjs/);
+});
+
+test('report: remote requests are listed per page and side', { timeout: GRADE_TIMEOUT }, async () => {
+  const d = onePage('settings.html', (h) => h.replace('</head>', '<link rel="stylesheet" href="https://example.invalid/x.css"></head>'));
+  const report = await grade(d.before, d.after, { outDir: d.out, netTimeoutMs: 3000 });
+  const p = report.pages['settings.html'];
+  assert.deepEqual(p.remote.before, []);
+  assert.equal(p.remote.after.length, 1);
+  assert.equal(p.remote.after[0].url, 'https://example.invalid/x.css');
+  assert.equal(p.remote.after[0].fulfilled, false);
+});
+
+test('report: pixel difference is split into shell and content', { timeout: GRADE_TIMEOUT }, async () => {
+  const d = onePage('settings.html', (h) => h.replace('.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:#0f172a', '.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:#7f1d1d'));
+  const report = await grade(d.before, d.after, { outDir: d.out });
+  const px = report.pages['settings.html'].pixelDiff;
+  assert.equal(px.shellWidth, 240);
+  assert.ok(px.shell > 0);
+  assert.equal(px.content, 0);
+  assert.equal(px.whole, report.pages['settings.html'].pixelDiffPct);
+  const contentShare = (px.content * (1440 - px.shellWidth)) / 1440;
+  assert.ok(Math.abs(px.shell + contentShare - px.whole) < 0.02, JSON.stringify(px));
+  assert.equal(report.summary.pixelDiffContentPct.median, 0);
+
+  const noMain = (h) => h.replace(/<main>/, '<div id="m">').replace(/<\/main>/, '</div>');
+  const nm = onePage('settings.html', (h) => noMain(h).replace('.sidebar{position:fixed', '.sidebar{background:#7f1d1d;position:fixed'));
+  writeFileSync(join(nm.before, 'settings.html'), noMain(readFileSync(join(FIXTURE, 'settings.html'), 'utf8')));
+  const r2 = await grade(nm.before, nm.after, { outDir: nm.out });
+  assert.equal(r2.pages['settings.html'].pixelDiff.shellWidth, 240);
 });

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+import vm from 'node:vm';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -17,6 +18,15 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURE = join(ROOT, 'tests', 'agent-eval', 'consistency', 'fixture');
 const AUDIT = join(ROOT, 'skills', 'enterprise-admin-ui', 'scripts', 'audit.js');
 const KNOWN_NAME = 'Nguyễn Văn An';
+
+// The repository audit.js rule count, read by evaluating it in a sandbox (not through auditIdentity).
+function repoRuleCount() {
+  const sandbox = {};
+  sandbox.window = sandbox;
+  vm.runInNewContext(readFileSync(AUDIT, 'utf8'), sandbox);
+  const rules = sandbox.enterpriseAdminAudit.rules;
+  return Array.isArray(rules) ? rules.length : Object.keys(rules).length;
+}
 
 const PAGES = {
   employees: { type: 'list', total: 48, search: true },
@@ -463,7 +473,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
   const s = await fixtureSignatures();
   const e = s['employees.html'];
   assert.deepEqual(e.pagination, { kinds: ['numbered', 'range-text'], position: 'below' });
-  assert.deepEqual(e.filterBar, { search: 'left', status: 'select', others: 'inline' });
+  assert.deepEqual(e.filterBar, { search: 'left', status: 'select', others: 'inline', panelButton: false });
   assert.deepEqual(e.pageHeader, { tag: 'h1', fontSize: 28, action: 'header-right', breadcrumb: false });
   assert.deepEqual(e.dateFormat, { formats: ['dd/mm/yyyy'] });
   assert.equal(e.tableRow.height, 72);
@@ -474,7 +484,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const t = s['timesheets.html'];
   assert.deepEqual(t.pagination, { kinds: ['page-size-select', 'prev-next'], position: 'below' });
-  assert.deepEqual(t.filterBar, { search: 'right', status: 'none', others: 'panel' });
+  assert.deepEqual(t.filterBar, { search: 'right', status: 'none', others: 'panel', panelButton: true });
   assert.deepEqual(t.pageHeader, { tag: 'h1', fontSize: 24, action: 'below-title', breadcrumb: false });
   assert.deepEqual(t.dateFormat, { formats: ['iso'] });
   assert.ok(t.tableRow.rawHeight >= 28 && t.tableRow.rawHeight <= 32, 'timesheets row height ' + t.tableRow.rawHeight);
@@ -485,7 +495,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const l = s['leave-requests.html'];
   assert.deepEqual(l.pagination, { kinds: ['load-more'], position: 'below' });
-  assert.deepEqual(l.filterBar, { search: 'left', status: 'chips', others: 'none' });
+  assert.deepEqual(l.filterBar, { search: 'left', status: 'chips', others: 'none', panelButton: false });
   assert.deepEqual(l.pageHeader, { tag: 'h1', fontSize: 32, action: 'header-right', breadcrumb: true });
   assert.deepEqual(l.dateFormat, { formats: ['month-name'] });
   assert.equal(l.tableRow.height, 60);
@@ -495,7 +505,7 @@ test('grader: signatures of the fixture match the planned variants', async () =>
 
   const r = s['reports.html'];
   assert.equal(r.pagination, null);
-  assert.deepEqual(r.filterBar, { search: 'none', status: 'none', others: 'inline' });
+  assert.deepEqual(r.filterBar, { search: 'none', status: 'none', others: 'inline', panelButton: false });
   assert.deepEqual(r.pageHeader, { tag: 'h1', fontSize: 26, action: 'none', breadcrumb: true });
   assert.equal(r.dateFormat, null);
   assert.equal(r.statusBadge, null);
@@ -557,9 +567,9 @@ test('grader: chips as buttons, links and role=tab give the same filter bar', as
   const buttons = await sigOfHtml(shell(`<div>${search}<div role="group" aria-label="Trạng thái"><button aria-pressed="true">All</button><button aria-pressed="false">Pending</button><button aria-pressed="false">Done</button></div></div>`, ''));
   const links = await sigOfHtml(shell(`<div>${search}<div aria-label="Trạng thái"><a href="#all" class="chip active">All</a><a href="#p" class="chip">Pending</a><a href="#d" class="chip">Done</a></div></div>`, ''));
   const tabs = await sigOfHtml(shell(`<div>${search}<div role="tablist" aria-label="Trạng thái"><button role="tab" aria-selected="true">All</button><button role="tab" aria-selected="false">Pending</button><button role="tab" aria-selected="false">Done</button></div></div>`, ''));
-  assert.deepEqual(buttons.filterBar, { search: 'left', status: 'chips', others: 'none' });
+  assert.deepEqual(buttons.filterBar, { search: 'left', status: 'chips', others: 'none', panelButton: false });
   assert.deepEqual(links.filterBar, buttons.filterBar);
-  assert.deepEqual(tabs.filterBar, { search: 'left', status: 'tabs', others: 'none' });
+  assert.deepEqual(tabs.filterBar, { search: 'left', status: 'tabs', others: 'none', panelButton: false });
   const agreed = consistency({ 'a.html': { ...buttons, pagination: null }, 'b.html': { ...links }, 'c.html': { ...tabs } });
   assert.equal(agreed.patterns.filterBar.consistent, true, 'chips as buttons, links and role=tab agree');
 });
@@ -728,7 +738,7 @@ test('fix 5: a sidebar of links is not filter chips, nor is a menu', async () =>
   const links = '<a href="#a" aria-current="page" class="active">Nhân viên</a><a href="#b">Chấm công</a><a href="#c">Nghỉ phép</a><a href="#d">Báo cáo</a>';
   const html = `<!doctype html><meta charset="utf-8"><title>x</title><body style="margin:0;display:flex"><div class="sidebar" style="width:200px">${links}</div><main style="flex:1"><h1>Danh sách</h1><section class="card"><input type="search" aria-label="Tìm" style="width:200px"><table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody><tr><td>a</td></tr></tbody></table></section></main></body>`;
   const sig = await sigOfHtml(html);
-  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'none' });
+  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'none', panelButton: false });
   const topbar = await sigOfHtml(html.replace('class="sidebar" style="width:200px"', 'class="topnav-menu" style="width:200px"'));
   assert.equal(topbar.filterBar.others, 'none');
   // while chips right above the table still read as chips
@@ -808,16 +818,16 @@ const deptSelect = '<select aria-label="Phòng ban"><option>Kế toán</option><
 test('filter bar: status tabs on one page and a status select on another are inconsistent', async () => {
   const a = await sigOfHtml(barPage(barSearch + statusTabs));
   const b = await sigOfHtml(barPage(barSearch + statusSelect));
-  assert.deepEqual(a.filterBar, { search: 'left', status: 'tabs', others: 'none' });
-  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none' });
+  assert.deepEqual(a.filterBar, { search: 'left', status: 'tabs', others: 'none', panelButton: false });
+  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none', panelButton: false });
   assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, false);
 });
 
 test('filter bar: the same status control with different extra filters is consistent', async () => {
   const a = await sigOfHtml(barPage(barSearch + statusSelect + deptSelect));
   const b = await sigOfHtml(barPage(barSearch + statusSelect));
-  assert.deepEqual(a.filterBar, { search: 'left', status: 'select', others: 'inline' });
-  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none' });
+  assert.deepEqual(a.filterBar, { search: 'left', status: 'select', others: 'inline', panelButton: false });
+  assert.deepEqual(b.filterBar, { search: 'left', status: 'select', others: 'none', panelButton: false });
   assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, true);
 });
 
@@ -827,6 +837,25 @@ test('filter bar: extra filters inline on one page and behind a panel on another
   assert.equal(a.filterBar.others, 'inline');
   assert.equal(b.filterBar.others, 'panel');
   assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, false);
+});
+
+test('filter bar: inline filters plus a More filters button agree with inline-only filters', async () => {
+  const a = await sigOfHtml(barPage(barSearch + deptSelect + '<button type="button" aria-expanded="false">More filters (2)</button>'));
+  const b = await sigOfHtml(barPage(barSearch + deptSelect));
+  const c = await sigOfHtml(barPage(barSearch + '<button type="button" aria-expanded="false">Bộ lọc (2)</button>'));
+  assert.equal(a.filterBar.others, 'inline');
+  assert.equal(a.filterBar.panelButton, true);
+  assert.equal(b.filterBar.others, 'inline');
+  assert.equal(b.filterBar.panelButton, false);
+  assert.equal(c.filterBar.others, 'panel');
+  assert.equal(consistency({ 'a.html': a, 'b.html': b }).patterns.filterBar.consistent, true);
+});
+
+test('filter bar: a header search on a page without a list search reads search none', async () => {
+  const html = barPage(barSearch + statusSelect).replace('<main>', '<header style="padding:8px"><input type="search" aria-label="Tìm toàn hệ thống" style="width:200px"></header><main>').replace(barSearch, '');
+  const a = await sigOfHtml(html);
+  assert.equal(a.filterBar.search, 'none');
+  assert.equal(a.filterBar.status, 'select');
 });
 
 test('filter bar: a status control is found by the page badge texts when it has no label', async () => {
@@ -905,7 +934,7 @@ test('fix A: a layout wrapper with a sidebar class around <main> does not hide t
   const table = `<table style="width:100%"><thead><tr><th>Tên</th></tr></thead><tbody><tr><td>a</td></tr><tr><td>b</td></tr></tbody></table>`;
   const wrap = (inner) => `<!doctype html><meta charset="utf-8"><title>x</title><body class="has-sidebar" style="margin:0"><div class="app sidebar-layout filter-menu" style="display:flex">${side}<main style="flex:1"><h1>Danh sách</h1><section class="card">${inner}</section></main></div></body>`;
   const sig = await sigOfHtml(wrap(chips + table));
-  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'inline' });
+  assert.deepEqual(sig.filterBar, { search: 'left', status: 'none', others: 'inline', panelButton: false });
   assert.ok(sig.tableRow && sig.tableRow.rawHeight > 0);
   // rows as role=row, found through the same wrapper
   const rows = '<div role="table"><div role="row"><span role="columnheader">Tên</span></div><div role="row" style="padding:8px"><span role="cell">An</span></div><div role="row" style="padding:8px"><span role="cell">Bình</span></div></div><div><button>Previous</button><button>Next</button></div>';
@@ -1007,6 +1036,13 @@ test('fix F: a one-page numbered pager reads like the same pager with several pa
   const many = await sigOfHtml(shell('', '<div><button>‹</button><button aria-current="page">1</button><button>2</button><button>3</button><button>›</button></div>'));
   assert.deepEqual(one.pagination.kinds, ['numbered', 'prev-next']);
   assert.deepEqual(many.pagination.kinds, one.pagination.kinds);
+});
+
+test('M2/M5: a one-page ul > li > a pager and a "hiển thị" page-size select are read', async () => {
+  const ul = await sigOfHtml(shell('', '<ul style="list-style:none;display:flex;padding:0"><li><a href="#">‹</a></li><li class="active"><a href="#">1</a></li><li><a href="#">›</a></li></ul>'));
+  assert.deepEqual(ul.pagination.kinds, ['numbered', 'prev-next']);
+  const size = await sigOfHtml(shell('', '<p>Hiển thị 1–7 của 7</p><select aria-label="Hiển thị"><option>Mười</option><option>Hai mươi</option></select>'));
+  assert.deepEqual(size.pagination.kinds, ['page-size-select', 'range-text']);
 });
 
 test('fix G: a text input labelled Tìm kiếm or Search is a search box', async () => {
@@ -1409,7 +1445,7 @@ test('report: grader version and the audit identity are recorded', { timeout: GR
   const report = await grade(d.before, d.after, { outDir: d.out });
   assert.equal(GRADER_VERSION, '2.0.0');
   assert.equal(report.grader.version, '2.0.0');
-  assert.equal(report.audit.rules, 22);
+  assert.equal(report.audit.rules, repoRuleCount());
   assert.match(report.audit.sha256, /^[0-9a-f]{64}$/);
   assert.ok(report.audit.cli.endsWith('audit-cli.mjs'));
   assert.equal(typeof globalThis.enterpriseAdminAudit, 'undefined', 'the process global is not replaced');

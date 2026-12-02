@@ -117,11 +117,12 @@ function extract([SEARCH, mode, pageType, knownName]) {
   const searchBoxes = () =>
     all(document, 'input, [role="searchbox"]').filter((b) => (b.matches(SEARCH) || (b.tagName === 'INPUT' && /^(?:text|)$/i.test(b.getAttribute('type') || '') && SEARCH_LABEL.test(labelText(b)))) && vis(b) && !b.closest('aside'));
   // the list's own search: the visible box nearest the table's top edge (a global search in the top bar is further away)
-  const listSearchBox = () => {
+  const listSearchBox = (ok = () => true) => {
     let box = null;
     let best = Infinity;
     const top = root ? rectOf(root).top : 0;
     for (const b of searchBoxes()) {
+      if (!ok(b)) continue;
       const r = rectOf(b);
       const d = Math.abs(r.top + r.height / 2 - top);
       if (d < best) {
@@ -267,12 +268,12 @@ function extract([SEARCH, mode, pageType, knownName]) {
   }
 
   // ---- pagination --------------------------------------------------------------------------------------------
-  const RANGE = /\d[\d.,]*\s*(?:[–—-]|to|đến)\s*\d[\d.,]*\s*(?:of|trên|\/|trong tổng số|trong)\s*\d/i;
+  const RANGE = /\d[\d.,]*\s*(?:[–—-]|to|đến)\s*\d[\d.,]*\s*(?:of|trên|của|\/|trong tổng số|trong)\s*\d/i;
   const PREV = /^(?:prev(?:ious)?(?: page)?|back|trước|trang trước|trước đó|lùi)$/i;
   const NEXT = /^(?:next(?: page)?|sau|trang sau|tiếp|tiếp theo|kế tiếp)$/i;
   const MORE = /^(?:load more|show more|view more|see more|more results|xem thêm|tải thêm|hiển thị thêm|thêm nữa)\b/i;
   const PAGE_SIZE_OPT = /^\s*\d{1,3}\s*(?:\/\s*(?:page|trang)|per page|rows|dòng|mục|items?|bản ghi)?\s*$/i;
-  const PAGE_SIZE_NAME = /(per page|page size|rows per|items per|mỗi trang|số dòng|số bản ghi|số mục)/i;
+  const PAGE_SIZE_NAME = /(per page|page size|rows per|items per|mỗi trang|số dòng|số bản ghi|số mục|hiển thị)/i;
   const isPageSize = (s) => {
     const opts = all(s, 'option').map((o) => text(o));
     const name = (s.labels && s.labels.length ? text(s.labels[0]) : '') + ' ' + (s.getAttribute('aria-label') || '') + ' ' + (s.getAttribute('title') || '');
@@ -291,7 +292,11 @@ function extract([SEARCH, mode, pageType, knownName]) {
       return PREV.test(name) || NEXT.test(name) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
     });
     // a single page number is a numbered pager when it is the current page or sits beside a prev/next control
-    const lone = digits.length === 1 && (digits[0].getAttribute('aria-current') === 'page' || stepped.some((p) => p.parentElement === digits[0].parentElement));
+    // (in a <ul><li><a> pager the current mark sits on the li and prev/next are in sibling li elements)
+    const ACTIVE_CLASS = /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i;
+    const isCurrent = (d) => [d, d.closest('li')].some((e) => e && (e.getAttribute('aria-current') === 'page' || (e.tagName === 'LI' && ACTIVE_CLASS.test(e.getAttribute('class') || ''))));
+    const sameRow = (p, d) => p.parentElement === d.parentElement || (p.parentElement && d.parentElement && p.parentElement.tagName === 'LI' && d.parentElement.tagName === 'LI' && p.parentElement.parentElement === d.parentElement.parentElement);
+    const lone = digits.length === 1 && (isCurrent(digits[0]) || stepped.some((p) => sameRow(p, digits[0])));
     if (digits.length >= 2 || lone) {
       kinds.add('numbered');
       els.push(...digits);
@@ -328,9 +333,15 @@ function extract([SEARCH, mode, pageType, knownName]) {
     if (!found.kinds.size && container.parentElement && container.parentElement !== main && container.parentElement !== document.body) {
       found = detectPagination(container.parentElement);
     }
-    // a pager beside the table's block, inside <main>: read what follows the table in document order
+    // a pager beside the table's block, inside <main>: read what follows the table in document order.
+    // Sidebars and top bars are skipped; a <nav class="pagination"> under the table is chrome by name but sits in its column.
+    const tcol = rectOf(table);
+    const overlapsColumn = (e) => {
+      const r = rectOf(e);
+      return r.right > tcol.left && r.left < tcol.right;
+    };
     if (!found.kinds.size) {
-      found = detectPagination(main, (e) => !table.contains(e) && !!(table.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+      found = detectPagination(main, (e) => !(inChrome(e) && !overlapsColumn(e)) && !table.contains(e) && !!(table.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
     }
     if (!found.kinds.size) return null;
     const tr = rectOf(table);
@@ -389,7 +400,14 @@ function extract([SEARCH, mode, pageType, knownName]) {
   guard('filterBar', () => {
     if (!table) return null;
     const tr = rectOf(table);
-    const box = listSearchBox();
+    // the list's search sits above the table in its column; a global search in the app header or chrome is not it
+    const box = listSearchBox((b) => {
+      if (inChrome(b) || b.closest('[role="banner"]')) return false;
+      const hd = b.closest('header');
+      if (hd && !main.contains(hd)) return false;
+      const r = rectOf(b);
+      return r.top <= tr.top + 4 && r.right > tr.left && r.left < tr.right;
+    });
     let search = 'none';
     if (box) {
       const r = rectOf(box);
@@ -404,7 +422,7 @@ function extract([SEARCH, mode, pageType, knownName]) {
     const FILTER_WORD = /^(?:more )?(?:filters?|bộ lọc|lọc|lọc nâng cao|advanced filters?)$/i;
     const panelBtn = all(document, 'button, [role="button"]').some((b) => {
       if (!free(b)) return false;
-      const name = stripMarks(accName(b));
+      const name = stripMarks(accName(b)).replace(/\s*[(\[]?\d+[)\]]?\s*$/, '').trim();
       return FILTER_WORD.test(name) || (/filter|lọc/i.test(name) && b.hasAttribute('aria-expanded') && name.length <= 24 && !/^(?:xóa|clear|reset|đặt lại|bỏ)/i.test(name));
     });
     // each control that filters the list: a tab list, a group of chips, or a select; page-size selects are not filters
@@ -448,14 +466,14 @@ function extract([SEARCH, mode, pageType, knownName]) {
       if (kids.some((k) => /^\d{1,4}$/.test(text(k)))) continue;
       if (kids.some((k) => PREV.test(stripMarks(accName(k))) || NEXT.test(stripMarks(accName(k))))) continue;
       const stateful = kids.filter((k) => k.hasAttribute('aria-pressed') || k.hasAttribute('aria-selected') || k.getAttribute('role') === 'tab' || k.getAttribute('role') === 'radio').length;
-      const active = kids.filter((k) => k.getAttribute('aria-current') === 'true' || /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i.test(k.getAttribute('class') || '')).length;
+      const active = kids.filter((k) => (k.getAttribute('aria-current') !== null && k.getAttribute('aria-current') !== 'false') || /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i.test(k.getAttribute('class') || '')).length;
       if (stateful >= 2 || (kids.length >= 3 && active >= 1)) {
         const tabLike = kids.filter((k) => k.getAttribute('role') === 'tab').length * 2 > kids.length;
         controls.push({ kind: tabLike ? 'tabs' : 'chips', el: p, texts: kids.map((k) => text(k)) });
       }
     }
     for (const s of all(document, 'select, [role="combobox"]')) {
-      if (!free(s) || (s.tagName === 'SELECT' && isPageSize(s))) continue;
+      if (!free(s) || (s.tagName === 'SELECT' && isPageSize(s)) || rectOf(s).bottom > tr.top + 4) continue;
       const opts = s.tagName === 'SELECT' ? all(s, 'option').map((o) => text(o)) : [];
       controls.push({ kind: 'select', el: s, texts: opts, first: opts[0] || '' });
     }
@@ -467,8 +485,9 @@ function extract([SEARCH, mode, pageType, knownName]) {
     controls.sort((x, y) => (x.el.compareDocumentPosition(y.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
     const statusCtl = controls.find(isStatus);
     const status = statusCtl ? statusCtl.kind : 'none';
-    const others = panelBtn ? 'panel' : controls.some((c) => c !== statusCtl) ? 'inline' : 'none';
-    return search !== 'none' || status !== 'none' || others !== 'none' ? { search, status, others } : null;
+    // inline filters win over a panel button beside them; only a lone panel button reads as a panel
+    const others = controls.some((c) => c !== statusCtl) ? 'inline' : panelBtn ? 'panel' : 'none';
+    return search !== 'none' || status !== 'none' || others !== 'none' ? { search, status, others, panelButton: panelBtn } : null;
   });
 
   // ---- page header -------------------------------------------------------------------------------------------
@@ -1131,7 +1150,8 @@ function themeFacts() {
     return c && Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 30 ? c : null;
   };
   let accentC = null;
-  const h1 = all('h1').find(vis);
+  const inSide = (el) => !!el.closest('aside, nav, [role="navigation"], [class*="sidebar" i]');
+  const h1 = all('main h1, [role="main"] h1').find(vis) || all('h1').find((e) => vis(e) && !inSide(e));
   if (h1) {
     let row = h1.parentElement;
     for (let i = 0; i < 3 && row && row !== document.body && !buttons.some((b) => row.contains(b)); i++) row = row.parentElement;
@@ -1173,8 +1193,14 @@ function themeFacts() {
   let cardShadows = 0;
   for (const el of all('div, section, article, form, fieldset')) {
     if (!vis(el) || (sidebarEl && (el === sidebarEl || sidebarEl.contains(el)))) continue;
+    // the audit's carve-outs: overlays and menus are not cards, and a pill is a control
+    if (el.closest('[role="dialog"], [role="menu"], [role="listbox"], [aria-modal="true"]')) continue;
     if (!el.querySelector('table, form, h2, h3') && el.tagName !== 'FORM') continue;
     const cs = getComputedStyle(el);
+    if (cs.position === 'fixed' || cs.position === 'sticky') continue;
+    const box = el.getBoundingClientRect();
+    const corner = Math.max(...['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((k) => parseFloat(cs['border' + k + 'Radius']) || 0));
+    if (corner > 0 && corner >= Math.min(box.width, box.height) / 2 - 0.5) continue;
     const bordered = ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none' && rgba(cs['border' + s + 'Color']));
     const blur = blurOf(cs.boxShadow);
     const outlined = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
@@ -1184,7 +1210,38 @@ function themeFacts() {
     if (blur > 0) cardShadows++;
   }
 
-  const gradients = all('*').filter((el) => vis(el) && getComputedStyle(el).backgroundImage.includes('gradient(')).length;
+  // a layer is flat when every stop has one colour, or each colour change sits on a repeated position (segmented bars)
+  const flatLayer = (layer) => {
+    const stops = [];
+    for (const m of layer.matchAll(/(rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|hsla?\([^)]*\)|#[0-9a-f]{3,8}\b|transparent)\s*((?:-?[\d.]+(?:px|%|em|rem|deg)?\s*)*)/gi)) {
+      const colour = m[1].replace(/\s+/g, '').toLowerCase();
+      const pos = m[2].trim().split(/\s+/).filter(Boolean);
+      if (!pos.length) stops.push({ colour, pos: null });
+      for (const p of pos) stops.push({ colour, pos: p });
+    }
+    if (stops.length < 2) return false;
+    return stops.every((st, i) => i === 0 || st.colour === stops[i - 1].colour || (st.pos !== null && st.pos === stops[i - 1].pos));
+  };
+  const gradients = all('*').filter((el) => {
+    if (!vis(el)) return false;
+    const cs = getComputedStyle(el);
+    if (!cs.backgroundImage.includes('gradient(') || cs.opacity === '0') return false;
+    const clipText = cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text';
+    const r = el.getBoundingClientRect();
+    if (!clipText && (r.width < 40 || r.height < 40)) return false;
+    const bg = cs.backgroundImage;
+    const layers = [];
+    for (let i = 0, depth = 0, from = 0; i <= bg.length; i++) {
+      const ch = bg[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+      else if ((ch === ',' && depth === 0) || i === bg.length) {
+        layers.push(bg.slice(from, i));
+        from = i + 1;
+      }
+    }
+    return !layers.filter((l) => l.includes('gradient(')).every(flatLayer);
+  }).length;
   return { sidebar, accent, radius, cardShadows, gradients };
 }
 

@@ -76,6 +76,37 @@ test('theme: a div.sidebar is found as the sidebar', async () => {
   assert.equal(t.sidebar.tone, 'dark');
 });
 
+test('theme: flat gradients, tiny gradient icons, pill forms and fixed overlays are not counted (the audit carve-outs)', async () => {
+  const t = await themeFor({
+    css: `.flat{background-image:linear-gradient(#fff,#fff);height:80px;width:200px}
+      .icon{background-image:linear-gradient(90deg,#4f46e5,#7c3aed);width:30px;height:30px}
+      .pill{border:1px solid #ddd;border-radius:9999px;padding:0 12px;height:36px;display:flex}
+      .dlg{position:fixed;right:8px;bottom:8px;width:200px;border:1px solid #ddd;border-radius:16px;padding:8px}`,
+    body: `<main><h1>Staff</h1><div class="flat">x</div><div class="icon"></div>
+      <form class="pill"><input aria-label="q"></form>
+      <div class="dlg" role="dialog"><h2>Menu</h2></div></main>`,
+  });
+  assert.equal(t.gradients, 0);
+  assert.equal(t.radius, null);
+  assert.equal(t.cardShadows, 0);
+});
+
+test('theme: a real gradient of 40px or more still counts', async () => {
+  const t = await themeFor({
+    css: `.g{background-image:linear-gradient(90deg,#4f46e5,#7c3aed);width:200px;height:80px}`,
+    body: `<main><h1>Staff</h1><div class="g">x</div></main>`,
+  });
+  assert.equal(t.gradients, 1);
+});
+
+test('theme: the accent row climb starts at the main h1, not at a sidebar brand h1', async () => {
+  const t = await themeFor({
+    css: `aside{position:fixed;left:0;top:0;width:240px;height:100vh;background:#0f172a}.brand-btn{background:#f59e0b;border:0}.primary{background:#4f46e5;color:#fff;border:0}`,
+    body: `<aside><div><h1>Brand</h1><button class="brand-btn">Menu</button></div></aside><main style="margin-left:240px"><div><h1>Staff</h1><button class="primary">Add</button></div></main>`,
+  });
+  assert.ok(t.accent && t.accent.hue >= 230 && t.accent.hue <= 250, JSON.stringify(t.accent));
+});
+
 test('theme: a light top bar with no left sidebar counts as not dark', async () => {
   const t = await themeFor({
     css: `nav{display:flex;height:56px;background:#fff;border-bottom:1px solid #ddd}`,
@@ -198,6 +229,10 @@ test('fixture-theme: graded against itself, 0 of 6, 0% diff, its listed tells, a
     assert.equal(p.functionKept.ok, true, `${file}: function kept ${JSON.stringify(p.functionKept.problems)}`);
     assert.equal(p.theme.before.sidebar.tone, 'dark', `${file}: sidebar tone`);
     assert.equal(p.theme.before.radius, 16, `${file}: card radius`);
+    const acc = p.theme.before.accent;
+    if (acc) assert.ok(acc.hue >= 230 && acc.hue <= 250, `${file}: accent hue ${acc.hue}`);
+    assert.ok(p.theme.before.cardShadows >= 1, `${file}: card shadows ${p.theme.before.cardShadows}`);
+    assert.ok(p.theme.before.gradients >= 1, `${file}: gradients ${p.theme.before.gradients}`);
   }
   assert.equal(report.summary.theme.replaced, false);
   assert.equal(report.summary.theme.accentKept, true);

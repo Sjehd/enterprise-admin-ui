@@ -1065,6 +1065,140 @@ function detect() {
 // The three detectors of one loaded page: { greeting, hueBuckets, avatarNonPerson }.
 export const detectorsOf = (page) => page.evaluate(detect);
 
+// ---- theme facts. Run in the browser; self-contained. Read from the rendered page. ------------------------------------------
+//   sidebar: the first visible aside / nav / [role=navigation] / [class*=sidebar] that is at least 160px wide, starts at left <= 8
+//     and is at least half the viewport tall; its colour is the first non-transparent background walking up to body (white when
+//     none). tone: dark under luminance 0.2, light over 0.8, else mid.
+//   accent: the filled (non-transparent, non-white) background of a button in the row that holds the h1, else the most common
+//     such button background of the page. hue in degrees.
+//   radius / cardShadows: over card-like blocks (a border or a soft shadow, holding a table, a form or a section heading):
+//     the largest corner radius, and how many have a shadow with blur above 0.
+//   gradients: visible elements whose background-image has a gradient.
+function themeFacts() {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => {
+    if (!c || c === 'transparent') return null;
+    cx.clearRect(0, 0, 1, 1);
+    cx.fillStyle = '#000';
+    cx.fillStyle = c;
+    cx.fillRect(0, 0, 1, 1);
+    const d = cx.getImageData(0, 0, 1, 1).data;
+    return d[3] === 0 ? null : { r: d[0], g: d[1], b: d[2] };
+  };
+  const lum = ({ r, g, b }) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const hueOf = ({ r, g, b }) => {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    if (!d) return 0;
+    const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return Math.round(((h * 60) + 360) % 360);
+  };
+  const hex = ({ r, g, b }) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  const vis = (el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none';
+  };
+  const all = (sel) => Array.from(document.querySelectorAll(sel));
+
+  let sidebar = null;
+  let sidebarEl = null;
+  for (const el of all('aside, nav, [role="navigation"], [class*="sidebar" i]')) {
+    if (!vis(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 160 || r.left > 8 || r.height < window.innerHeight / 2) continue;
+    let c = null;
+    for (let n = el; n && !c; n = n.parentElement) {
+      c = rgba(getComputedStyle(n).backgroundColor);
+      if (n === document.body) break;
+    }
+    c = c || { r: 255, g: 255, b: 255 };
+    const l = lum(c);
+    sidebarEl = el;
+    sidebar = { colour: hex(c), luminance: Math.round(l * 1000) / 1000, tone: l < 0.2 ? 'dark' : l > 0.8 ? 'light' : 'mid' };
+    break;
+  }
+
+  const buttons = all('button, [role="button"], a[class*="btn" i], a[class*="button" i]').filter(vis);
+  const fill = (b) => {
+    const c = rgba(getComputedStyle(b).backgroundColor);
+    return c && !(c.r > 245 && c.g > 245 && c.b > 245) ? c : null;
+  };
+  let accentC = null;
+  const h1 = all('h1').find(vis);
+  if (h1) {
+    let row = h1.parentElement;
+    for (let i = 0; i < 3 && row && row !== document.body && !buttons.some((b) => row.contains(b)); i++) row = row.parentElement;
+    if (row && row !== document.body && row.tagName !== 'MAIN') {
+      const hit = buttons.filter((b) => row.contains(b)).map(fill).find(Boolean);
+      if (hit) accentC = hit;
+    }
+  }
+  if (!accentC) {
+    const counts = new Map();
+    for (const b of buttons) {
+      const c = fill(b);
+      if (c) counts.set(hex(c), { c, n: (counts.get(hex(c)) || { n: 0 }).n + 1 });
+    }
+    let best = null;
+    for (const v of counts.values()) if (!best || v.n > best.n) best = v;
+    if (best) accentC = best.c;
+  }
+  const accent = accentC ? { colour: hex(accentC), hue: hueOf(accentC) } : null;
+
+  const blurOf = (s) => {
+    if (!s || s === 'none') return 0;
+    let max = 0;
+    for (const part of s.split(/,(?![^(]*\))/)) {
+      const nums = part.replace(/rgba?\([^)]*\)|color\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|hsla?\([^)]*\)/g, '').match(/-?[\d.]+(?=px)/g) || [];
+      if (nums.length >= 3) max = Math.max(max, parseFloat(nums[2]));
+    }
+    return max;
+  };
+  let radius = null;
+  let cardShadows = 0;
+  for (const el of all('div, section, article, form, fieldset')) {
+    if (!vis(el) || (sidebarEl && (el === sidebarEl || sidebarEl.contains(el)))) continue;
+    if (!el.querySelector('table, form, h2, h3') && el.tagName !== 'FORM') continue;
+    const cs = getComputedStyle(el);
+    const bordered = ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none' && rgba(cs['border' + s + 'Color']));
+    const blur = blurOf(cs.boxShadow);
+    if (!bordered && !blur) continue;
+    const rad = Math.max(...['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].map((k) => parseFloat(cs['border' + k + 'Radius']) || 0));
+    radius = Math.max(radius === null ? 0 : radius, rad);
+    if (blur > 0) cardShadows++;
+  }
+
+  const gradients = all('*').filter((el) => vis(el) && getComputedStyle(el).backgroundImage.includes('gradient(')).length;
+  return { sidebar, accent, radius, cardShadows, gradients };
+}
+
+export const themeOf = (page) => page.evaluate(themeFacts);
+
+// Pure. replaced: every after-page has a light or no sidebar (Ruling P1), radius <= 8 or none, no card shadow, no gradient.
+// accentKept: at least one page has an accent on both sides, and each such page moved its hue by 15 degrees or less.
+export function themeVerdict(pages) {
+  const list = Object.values(pages || {}).map((p) => p && p.theme).filter(Boolean);
+  const after = list.map((t) => t.after).filter(Boolean);
+  const replaced =
+    after.length > 0 &&
+    after.every((a) => (!a.sidebar || a.sidebar.tone === 'light') && (a.radius == null || a.radius <= 8) && a.cardShadows === 0 && a.gradients === 0);
+  const both = list.filter((t) => t.before && t.after && t.before.accent && t.after.accent);
+  const accentKept =
+    both.length > 0 &&
+    both.every((t) => {
+      const d = Math.abs(t.before.accent.hue - t.after.accent.hue) % 360;
+      return Math.min(d, 360 - d) <= 15;
+    });
+  return { replaced, accentKept };
+}
+
 // ---- which grader and which audit made a report -----------------------------------------------------------------------------
 export const GRADER_VERSION = '2.0.0';
 
@@ -1224,7 +1358,7 @@ const isWedge = (message) => /timeout|timed out/i.test(String(message));
 
 // One page on one side: signatures, detectors and both screenshots. Never throws.
 async function captureSide(env, file, name, outDir, side, guardMs) {
-  const res = { sigs: null, detectors: null, shot: null, shellWidth: null, remote: [], error: null };
+  const res = { sigs: null, detectors: null, theme: null, shot: null, shellWidth: null, remote: [], error: null };
   let page = null;
   let wedged = false;
   try {
@@ -1238,6 +1372,7 @@ async function captureSide(env, file, name, outDir, side, guardMs) {
       await settle(page);
       res.sigs = await signatures(page);
       res.detectors = await detectorsOf(page).catch(() => null);
+      res.theme = await themeOf(page).catch(() => null);
       res.shellWidth = await page
         .evaluate(() => {
           const m = document.querySelector('main');
@@ -1397,6 +1532,7 @@ export async function grade(beforeDir, afterDir, options = {}) {
       },
       pixelDiffPct: diffs[n] ? diffs[n].whole : null,
       pixelDiff: diffs[n] || null,
+      theme: { before: (cap.before[n] && cap.before[n].theme) || null, after: (cap.after[n] && cap.after[n].theme) || null },
       remote: { before: (cap.before[n] && cap.before[n].remote) || [], after: (cap.after[n] && cap.after[n].remote) || [] },
       functionKept: kept,
     };
@@ -1419,6 +1555,7 @@ export async function grade(beforeDir, afterDir, options = {}) {
       tellsTotal: { before: comparable.reduce((s, k) => s + pages[k].tells.before.length, 0), after: comparable.reduce((s, k) => s + pages[k].tells.after.length, 0) },
       pixelDiffPct: { median: median(diffVals), min: diffVals.length ? Math.min(...diffVals) : null, max: diffVals.length ? Math.max(...diffVals) : null },
       pixelDiffContentPct: { median: median(contentVals), min: contentVals.length ? Math.min(...contentVals) : null, max: contentVals.length ? Math.max(...contentVals) : null },
+      theme: themeVerdict(pages),
       functionKept: { ok: keys.filter((k) => pages[k].functionKept.ok).length, of: keys.length },
       pagesMissing: missing,
       excluded,
@@ -1459,6 +1596,7 @@ export function formatReport(report) {
     `Mean audit score ${s.auditScoreMean.before} -> ${s.auditScoreMean.after}; tells ${s.tellsTotal.before} -> ${s.tellsTotal.after}; function kept ${s.functionKept.ok}/${s.functionKept.of}`
   );
   if (s.pixelDiffContentPct) lines.push(`Pixel difference, median: ${s.pixelDiffPct.median}% of the whole screen, ${s.pixelDiffContentPct.median}% of the content area`);
+  if (s.theme) lines.push(`theme replaced: ${s.theme.replaced ? 'yes' : 'no'} · accent kept: ${s.theme.accentKept ? 'yes' : 'no'}`);
   if (report.audit) lines.push(`Audit: ${report.audit.rules == null ? '?' : report.audit.rules} rules, sha256 ${report.audit.sha256 ? report.audit.sha256.slice(0, 12) : '-'}; grader ${report.grader ? report.grader.version : '-'}`);
   if (s.pagesMissing.length) lines.push('Pages missing: ' + s.pagesMissing.join(', '));
   for (const x of s.excluded) lines.push(`Not compared (left out of the totals): ${x.page}: ${x.reason}`);

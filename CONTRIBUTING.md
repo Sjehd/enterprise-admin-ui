@@ -6,7 +6,7 @@ To report a problem, open an issue with one of the templates: bug, audit false p
 
 ## Good first contributions
 
-- **A locale profile.** Add one to `data-formatting.md`: number, date, currency and phone formats for a market you know.
+- **A locale profile.** Add one to `data-formatting.md`: number, date and currency formats for a market you know.
 - **An audit fixture for a false positive.** If the audit flagged a page wrongly, add that page as a clean fixture. See "Changing audit.js" below.
 - **A tool-compatibility report.** Try the skill in Cursor or GitHub Copilot and open an issue with what worked and what did not.
 
@@ -41,7 +41,7 @@ CI runs all of them on every push to `main` and every pull request. A failing te
 
 The snippets in `adapters/` copy four parts of `SKILL.md`: the "Every screen ships with" list, the Foundations table, the "Template tells to remove" table and the Verify checklist. After you change any of them, run `npm run build:adapters` and commit the result.
 
-When the line count of `SKILL.md` changes, update the SKILL.md line count in the three READMEs. The test failure names each place.
+When the line count of `SKILL.md` changes, update the line count in the three READMEs. The test failure names each place.
 
 ## Changing audit.js
 

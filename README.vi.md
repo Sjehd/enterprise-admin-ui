@@ -230,7 +230,7 @@ Nếu dự án đã có design system, skill giữ nguyên component và token c
 
 Dựa trên repository của từng skill, tính đến ngày 2026-11-04.
 
-| Skill | Trọng tâm | Quy trình cho màn hình quản trị |
+| Skill | Trọng tâm | Quy trình cho màn hình quản lý |
 |---|---|---|
 | `anthropics/skills` · `frontend-design` | Thẩm mỹ khác biệt, "chấp nhận rủi ro thẩm mỹ" | Không phải mục tiêu của nó |
 | `nextlevelbuilder/ui-ux-pro-max` | Danh mục phong cách và loại sản phẩm | Ít (một dòng về thao tác hàng loạt) |
@@ -238,7 +238,7 @@ Dựa trên repository của từng skill, tính đến ngày 2026-11-04.
 | `pbakaus/impeccable` | Bộ dò lỗi thiết kế (62 quy tắc), chế độ "Operate" cho màn hình ứng dụng | Một phần (thiếu audit log và phân trang) |
 | **enterprise-admin-ui** | Màn hình nghiệp vụ, cố ý không hào nhoáng | Danh sách, bộ lọc, thao tác hàng loạt, form có dòng hàng, phân quyền, lịch sử thay đổi, phê duyệt, nhập dữ liệu, định dạng theo locale, đủ mọi trạng thái |
 
-**Trên màn hình quản trị** (chấm mù, cùng 12 đề viết độc lập, mỗi đề một trang, Claude Sonnet 5.5), enterprise-admin-ui đạt 44% checklist nghiệm thu, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% và không dùng skill 19%. Đây là lĩnh vực sở trường của skill này, và các skill khác chạy mà không có script của chúng. [Phương pháp và dữ liệu](docs/results.md#how-it-compares)
+**Trên màn hình quản lý** (chấm mù, cùng 12 đề viết độc lập, mỗi đề một trang, Claude Sonnet 5.5), enterprise-admin-ui đạt 44% checklist nghiệm thu, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% và không dùng skill 19%. Đây là lĩnh vực sở trường của skill này, và các skill khác chạy mà không có script của chúng. [Phương pháp và dữ liệu](docs/results.md#how-it-compares)
 
 Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm mỹ cho website marketing và skill này cho ứng dụng sau trang đăng nhập.
 

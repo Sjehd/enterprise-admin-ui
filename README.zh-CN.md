@@ -4,9 +4,9 @@
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.5.10](https://img.shields.io/badge/version-0.5.10-blue)
 
-**第一天就能用的管理界面。**
+**第一天就能用的管理后台界面。**
 
-enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Cursor 和 GitHub Copilot，让你的编程 Agent 了解成熟的商业软件是怎样运作的。适用于管理后台、运营后台工具、ERP、CRM，以及其他需要登录后使用的界面。
+enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Cursor 和 GitHub Copilot，让你的编程 Agent 了解成熟的商业软件是怎样运作的。可用于管理后台、后台工具、ERP、CRM，以及其他登录后才能使用的界面。
 
 | 1 · 查看 | 2 · 安装 | 3 · 试一个提示词 |
 |---|---|---|
@@ -16,21 +16,21 @@ enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Curs
 
 ## 实测，而非自称
 
-- **盲评结果：** 在 12 个没人为它调优过的界面上，未使用与使用本技能分别完成了每个界面所需内容的 19% 和 44%。清单由独立方编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
+- **盲评结果：** 在 12 个从未针对其调优的界面上，未使用与使用本技能分别完成了每个界面所需内容的 19% 和 44%。验收清单由独立于本项目的人编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
 - **一致性结果：** 在一个五页的测试应用中，`main` 上当前版本的技能在 4/4 次运行中让所有页面的分页和筛选保持一致，而技能的早期版本为 0/4 次。当前技能的全部 8 次运行中，筛选栏一致的有 6/8 次。这些运行使用同一个测试应用、同一个模型，以及项目自己构建的评分器（2026-12-02）。这项改动列在[更新日志](CHANGELOG.md)的 Unreleased 下，因此 0.5.10 版本不包含它。[详情与局限](docs/results.md#consistency-across-pages)
-- **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 26% 提高到 33%。请把它们写进提示词或项目文档。[有帮助之处与无能为力之处](docs/results.md#where-it-helps-and-where-it-cannot)
+- **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 26% 提高到 33%。请把它们写进提示词或项目文档。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## 你的界面会有什么变化
 
-| 初稿中常见的 | 使用本技能后，你的用户得到 |
+| 初稿中常见的做法 | 使用本技能后，你的用户得到 |
 |---|---|
-| 只有一个搜索框的表格 | 带可移除标签的筛选，以及随筛选变化的结果数（“48 个订单中的 12 个”），让他们始终清楚自己在看什么 |
+| 只有一个搜索框的表格 | 带可移除标签的筛选，以及随筛选变化的结果数（“共 48 个订单，显示 12 个”），让他们始终清楚自己在看什么 |
 | 保存失败时丢掉已输入内容的表单 | 每个字段旁的错误提示、获得焦点的错误摘要，输入的内容全部保留 |
-| 点了就立刻删除的删除按钮 | 在丢失任何数据之前，先弹出写明记录名称和后果的确认 |
+| 点了就立刻删除的删除按钮 | 在丢失任何数据之前，先弹出写明记录名称和后果的确认对话框 |
 | 加载时一片空白，请求失败时毫无反应 | 加载时的骨架屏、带“重试”的错误提示，以及带下一步操作的空状态 |
-| 每页都有灰色小号全大写标签和 KPI 卡片 | 易读的 14px 句首大写文字，表格位于首屏，工作从这里开始 |
+| 每页都有灰色小号全大写标签和 KPI 卡片 | 易读的 14px 常规大小写文字，表格位于首屏，工作从这里开始 |
 
-按主题，在同样 12 个经盲评的界面上：空、加载和错误状态 12% → 59%；搜索、筛选和计数 16% → 54%；删除前确认 25% → 63%。
+按主题，在同样 12 个经盲评的界面上：空状态、加载状态和错误状态 12% → 59%；搜索、筛选和计数 16% → 54%；删除前确认 25% → 63%。
 
 ## 安装
 
@@ -169,15 +169,15 @@ codex plugin marketplace add vietIT2002/enterprise-admin-ui
 /enterprise-admin-ui Review app/orders/page.tsx
 ```
 
-- **构建界面：** 说明界面名称和它的数据。在有多个界面的项目中，技能会先根据你的回答或代码创建 `DESIGN.md`（产品、角色、区域设置、状态名称），之后的界面都遵循它。
+- **构建界面：** 说明界面名称和它的数据。在有多个界面的项目中，技能会先根据你的回答或代码创建 `DESIGN.md`（产品、角色、locale、状态名称），之后的界面都遵循它。
 - **审查：** 让它“review”或“audit”。它以 `path:line — rule — fix` 的形式列出问题并按级别分组（`data`、`states`、`a11y`、`layout`、`tells`），只有在你要求修复时才改代码。
-- **不必输入命令：** 在 Claude Code 中，技能在 20/20 个管理界面提示词中自动加载。符合预期的是，它在 10 个落地页提示词中均未加载（[测试方式](docs/results.md#triggering-on-its-own)）。其他 Agent 尚未测量。写明技能名可以确保加载。
+- **不必输入命令：** 在 Claude Code 中，技能在 20/20 个管理类界面提示词中自动加载；而在 10 个落地页提示词中，它按预期一次也没有加载（[测试方式](docs/results.md#triggering-on-its-own)）。其他 Agent 尚未测量。写明技能名可以确保加载。
 
 ## 工作原理
 
-**整个应用共用一套决策。** 在有多个界面的项目中，技能从 `DESIGN.md` 开始：产品、角色、区域设置、状态名称和强调色。当任务涉及两个或更多界面时，它会选定唯一的分页器、筛选栏、页头、状态徽标、日期格式和表格行，各构建一次，再让每个界面都改用它们。需要不同模式的界面，会在 `DESIGN.md` 中写明理由。
+**整个应用共用一套决策。** 在有多个界面的项目中，技能从 `DESIGN.md` 开始：产品、角色、locale、状态名称和强调色。当任务涉及两个或更多界面时，它会选定唯一的分页器、筛选栏、页头、状态徽标、日期格式和表格行，各构建一次，再让每个界面都改用它们。需要不同模式的界面，会在 `DESIGN.md` 中写明理由。
 
-**每种页面类型都有配方。** 列表、记录详情、新建/编辑表单、仪表盘、设置、向导和 CSV 导入、报表和可打印单据、日历、看板和树，以及角色、权限和审批。每个配方都说明页面包含哪些内容、按什么顺序排列。
+**每种页面类型都有一套规范做法。** 列表、记录详情、新建/编辑表单、仪表盘、设置、向导和 CSV 导入、报表和可打印单据、日历、看板和树，以及角色、权限和审批。每套做法都说明页面包含哪些内容、按什么顺序排列。
 
 **状态与保存。** 每个显示数据的列表和区块，都有带下一步操作的空状态、加载时的骨架屏，以及带“重试”的错误提示。表单在用户离开字段时逐项校验，保存失败时保留输入内容，并在未保存的更改即将丢失前给出提醒。
 
@@ -188,7 +188,7 @@ codex plugin marketplace add vietIT2002/enterprise-admin-ui
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            257 行：工作流程、页面配方、状态、保存、表格、基础规范、审查模式
+├─ SKILL.md            257 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
 ├─ references/         17 个文件，仅在任务需要时加载
 ├─ scripts/audit.js    无依赖的浏览器审计脚本，23 条规则，评分 0–100
 ├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为
@@ -197,7 +197,6 @@ skills/enterprise-admin-ui/
    ├─ tokens.css           兼容 shadcn 的 token，含亮色和暗色，Tailwind v4 @theme
    └─ DESIGN.template.md   项目级决策文件（Google design.md 格式）
 ```
-
 
 | 文件 | 内容 |
 |---|---|
@@ -211,7 +210,7 @@ skills/enterprise-admin-ui/
 | `tokens.md` | 在 shadcn、Tailwind v3/v4 或纯 CSS 中应用 token |
 | `data-formatting.md` | 数字、金额、日期、时区、空值，以及一套 vi-VN 配置 |
 | `bulk-import-export.md` | 全选所有匹配项、部分失败、CSV 导入、导出 |
-| `accessibility.md` | 面向管理界面的 WCAG 2.2 AA 检查清单 |
+| `accessibility.md` | 面向管理后台界面的 WCAG 2.2 AA 检查清单 |
 | `anti-patterns.md` | 23 个“AI 模板”痕迹，每个都附带修复方法和检测方式 |
 | `react-shadcn.md` | TanStack Table、react-hook-form + zod、URL 状态、shadcn Sidebar |
 | `reports-print.md` | 报表（期间、对比、合计、导出）与可打印单据（发票、工资单） |
@@ -223,7 +222,7 @@ skills/enterprise-admin-ui/
 
 ## 适用范围与你的设计系统
 
-本技能覆盖登录后的各类界面：管理后台和运营后台工具；ERP、CRM、HRM、财务、库存和 POS 后台；内部工具和 B2B SaaS 应用界面。它不适用于落地页或营销网站。这类页面请使用 `frontend-design` 等侧重视觉美感的技能。
+本技能覆盖登录后的各类界面：管理后台和后台工具；ERP、CRM、HRM、财务、库存和 POS 后台；内部工具和 B2B SaaS 应用界面。它不适用于落地页或营销网站。这类页面请使用 `frontend-design` 等侧重视觉美感的技能。
 
 如果项目已有设计系统，本技能会保留你的组件和设计 token，并应用布局、状态和交互行为方面的规则。当你把它用于整个应用或要求重新设计整个应用时，它会替换项目自行定义的主题中的模板痕迹取值（深色侧边栏、渐变、卡片阴影、过大的圆角），保留你的强调色和品牌色，并列出替换了哪些内容。
 
@@ -231,15 +230,15 @@ skills/enterprise-admin-ui/
 
 以下对比基于各技能截至 2026-11-04 的代码仓库。
 
-| 技能 | 侧重点 | 管理界面工作流 |
+| 技能 | 侧重点 | 管理类界面工作流 |
 |---|---|---|
 | `anthropics/skills` · `frontend-design` | 独特的视觉风格，“审美冒险” | 不是它的目标 |
 | `nextlevelbuilder/ui-ux-pro-max` | 风格与产品类型目录 | 较少（仅有一行提到批量操作） |
 | `Leonxlnx/taste-skill` | 艺术指导、应用界面、一张“痕迹”表 | 部分覆盖 |
 | `pbakaus/impeccable` | 设计检测器（62 条规则），面向应用界面的“Operate”模式 | 部分覆盖（没有审计日志和分页） |
-| **enterprise-admin-ui** | 刻意朴素的业务界面 | 列表、筛选、批量操作、带明细行的表单、权限、审计记录、审批、导入、按区域设置格式化、所有状态 |
+| **enterprise-admin-ui** | 刻意朴素的业务界面 | 列表、筛选、批量操作、带明细行的表单、权限、审计记录、审批、导入、按 locale 格式化、所有状态 |
 
-**在管理界面上**（盲评，同样 12 个独立编写的需求，每个需求 1 个页面，Claude Sonnet 5.5），enterprise-admin-ui 通过了 44% 的验收清单项，ui-ux-pro-max 30%，impeccable 19%，frontend-design 18%，不使用技能 19%。这是本技能擅长的领域，且其他技能运行时没有使用它们的脚本。[方法与数据](docs/results.md#how-it-compares)
+**在管理类界面上**（盲评，同样 12 个独立编写的需求，每个需求 1 个页面，Claude Sonnet 5.5），enterprise-admin-ui 通过了 44% 的验收清单项，ui-ux-pro-max 30%，impeccable 19%，frontend-design 18%，不使用技能 19%。这是本技能擅长的领域，且其他技能运行时没有使用它们的脚本。[方法与数据](docs/results.md#how-it-compares)
 
 这些技能可以配合使用：营销网站用侧重美感的技能，登录后的应用用本技能。
 
@@ -249,7 +248,7 @@ skills/enterprise-admin-ui/
 
 **会消耗多少 token？** `SKILL.md` 共 257 行（约 24 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
 
-**支持越南语和其他语言区域吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有一套 vi-VN 配置：`1.250.000 ₫`、`dd/MM/yyyy HH:mm`、`Asia/Ho_Chi_Minh` 和忽略变音符号的搜索。
+**支持越南语和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有一套 vi-VN 配置：`1.250.000 ₫`、`dd/MM/yyyy HH:mm`、`Asia/Ho_Chi_Minh` 和忽略变音符号的搜索。
 
 **如何更新？** 取决于你的安装方式：
 - `npx skills add`：运行 `npx skills update`（Windows 上为 `npx.cmd skills update`）。

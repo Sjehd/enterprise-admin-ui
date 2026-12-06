@@ -17,7 +17,7 @@ enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub 
 ## Measured, not claimed
 
 - **Blind result:** 19% → 44% of what each screen needed, without and with the skill, on 12 screens it was never tuned for. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
-- **Consistency result:** on a five-page test app, pagination and filters were the same on every page in 4 of 4 runs, against 0 of 4 for the previous version. Across all eight runs of the new version, the filter bar matched in 6 of 8. [Details and limits](docs/results.md#consistency-across-pages)
+- **Consistency result:** on a five-page test app, pagination and filters were the same on every page in 4 of 4 runs of the current skill on `main`, against 0 of 4 for the skill before this change. Across all eight runs of the current skill, the filter bar matched in 6 of 8. The change is listed under Unreleased in the [changelog](CHANGELOG.md), so release 0.5.10 does not include it. [Details and limits](docs/results.md#consistency-across-pages)
 - **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went only from 26% to 33%. Put them in your prompt or your project's docs. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## What changes in your screens

@@ -4,9 +4,9 @@
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.5.10](https://img.shields.io/badge/version-0.5.10-blue)
 
-**Màn hình quản trị hoạt động đúng ngay từ ngày đầu.**
+**Màn hình quản trị chạy đúng ngay từ ngày đầu.**
 
-enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và GitHub Copilot. Skill này dạy coding agent của bạn cách phần mềm doanh nghiệp lâu năm vận hành. Dùng skill cho trang quản trị, công cụ back-office, ERP, CRM và các màn hình khác nằm sau màn hình đăng nhập.
+enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và GitHub Copilot. Skill này dạy coding agent của bạn cách phần mềm doanh nghiệp lâu năm vận hành. Dùng skill cho trang quản trị, công cụ back-office, ERP, CRM và các màn hình khác nằm sau trang đăng nhập.
 
 | 1 · Xem | 2 · Cài | 3 · Thử một prompt |
 |---|---|---|
@@ -14,11 +14,11 @@ enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và Git
 
 ![Cùng trang đơn hàng từ cùng prompt và cùng dữ liệu, không có và có skill: bộ lọc và số kết quả, tìm kiếm không có kết quả, và xóa một đơn](docs/img/same-data-orders.png)
 
-## Đã đo, không chỉ tuyên bố
+## Kết quả đo được, không phải lời tuyên bố
 
-- **Kết quả chấm mù:** 19% → 44% những gì mỗi màn hình cần, khi không có và khi có skill, trên 12 màn hình chưa từng dùng để tinh chỉnh skill. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
-- **Kết quả về tính nhất quán:** với một app thử nghiệm có năm trang, phân trang và bộ lọc giống nhau ở mọi trang trong 4 trên 4 lượt chạy skill hiện tại trên `main`, so với 0 trên 4 lượt của một phiên bản trước đó của skill. Tính cả tám lượt chạy skill hiện tại, thanh bộ lọc khớp nhau ở 6 trên 8 lượt. Các lượt chạy này dùng một app thử nghiệm, một model và một bộ chấm điểm do chính dự án xây dựng (2026-12-02). Thay đổi này nằm trong mục Unreleased của [changelog](CHANGELOG.md), nên bản phát hành 0.5.10 chưa có thay đổi này. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
-- **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ bắt buộc trên phiếu lương, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc tài liệu của dự án. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
+- **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 19% những gì mỗi màn hình cần khi không có skill, và 44% khi có skill. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
+- **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy skill hiện tại trên `main`. Với một phiên bản trước đó của skill, kết quả là 0/4. Tính cả tám lượt chạy skill hiện tại, thanh bộ lọc khớp nhau ở 6/8 lượt. Các lượt chạy này dùng một app thử nghiệm, một model và một bộ chấm điểm do chính dự án xây dựng (2026-12-02). Thay đổi này nằm trong mục Unreleased của [changelog](CHANGELOG.md), nên bản phát hành 0.5.10 chưa có thay đổi này. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
+- **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc tài liệu của dự án. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## Màn hình của bạn thay đổi thế nào
 
@@ -49,7 +49,7 @@ npx.cmd skills add vietIT2002/enterprise-admin-ui --copy
 ```
 
 - Dùng `npx.cmd` thay cho `npx`. Chính sách mặc định của PowerShell chặn `npx.ps1` với lỗi "running scripts is disabled on this system". Trong Command Prompt (cmd), `npx` chạy bình thường.
-- `--copy` chép file thật. Nếu thiếu tùy chọn này, khi cài cho nhiều agent CLI sẽ tạo junction trỏ tới đường dẫn tuyệt đối, và liên kết đó hỏng khi dự án bị chuyển chỗ hoặc được clone sang máy khác.
+- `--copy` chép file thật. Nếu thiếu tùy chọn này, khi cài cho nhiều agent CLI sẽ tạo junction trỏ tới đường dẫn tuyệt đối, và liên kết đó hỏng khi dự án bị chuyển chỗ hoặc được clone.
 
 <details>
 <summary><b>Tùy chọn, cài cho mọi dự án, cập nhật</b></summary>
@@ -175,7 +175,7 @@ Ví dụ:
 
 ## Cách skill hoạt động
 
-**Một bộ quyết định chung cho cả app.** Với dự án có nhiều màn hình, skill bắt đầu từ `DESIGN.md`: sản phẩm, vai trò, locale, tên trạng thái và màu nhấn. Khi một tác vụ liên quan đến hai màn hình trở lên, skill chọn một bộ phân trang, một thanh bộ lọc, một header trang, một badge trạng thái, một định dạng ngày và một kiểu hàng bảng. Skill dựng mỗi thứ một lần, rồi chuyển mọi màn hình sang dùng chung. Màn hình nào cần một mẫu khác sẽ có lý do được ghi lại trong `DESIGN.md`.
+**Một bộ quyết định chung cho cả app.** Với dự án có nhiều màn hình, skill bắt đầu từ `DESIGN.md`: sản phẩm, vai trò, locale, tên trạng thái và màu nhấn. Khi một tác vụ liên quan đến hai màn hình trở lên, skill chọn một kiểu duy nhất cho từng thứ sau: bộ phân trang, thanh bộ lọc, header trang, badge trạng thái, định dạng ngày và hàng bảng. Skill dựng mỗi thứ một lần, rồi chuyển mọi màn hình sang dùng chung. Màn hình nào cần một mẫu khác sẽ có lý do được ghi lại trong `DESIGN.md`.
 
 **Một công thức cho mỗi loại trang.** Danh sách, chi tiết bản ghi, form tạo/sửa, dashboard, cài đặt, wizard và nhập CSV, báo cáo và chứng từ in, lịch, bảng Kanban và cây, cùng với vai trò, phân quyền và phê duyệt. Mỗi công thức nêu màn hình gồm những gì, và theo thứ tự nào.
 
@@ -213,7 +213,7 @@ skills/enterprise-admin-ui/
 | `accessibility.md` | checklist WCAG 2.2 AA cho màn hình quản trị |
 | `anti-patterns.md` | 23 dấu hiệu "template AI", mỗi dấu hiệu kèm cách sửa và cách phát hiện |
 | `react-shadcn.md` | TanStack Table, react-hook-form + zod, trạng thái trên URL, shadcn Sidebar |
-| `reports-print.md` | báo cáo (kỳ, so sánh, tổng, xuất file) và chứng từ in (hoá đơn, phiếu lương) |
+| `reports-print.md` | báo cáo (kỳ, so sánh, tổng, xuất file) và chứng từ in (hóa đơn, phiếu lương) |
 | `calendars.md` | lịch nghỉ phép, lịch ca, đặt lịch: ngày đầu tuần, thanh nhiều ngày, số người nghỉ, bàn phím |
 | `boards.md` | bảng Kanban: cột và giới hạn, chuyển thẻ không cần kéo thả, chi tiết ở bảng bên |
 | `trees.md` | cây và màn hình chia đôi: hệ thống tài khoản, sơ đồ tổ chức, danh mục |
@@ -222,7 +222,7 @@ skills/enterprise-admin-ui/
 
 ## Phạm vi và design system của bạn
 
-Skill dành cho các màn hình nằm sau màn hình đăng nhập: trang quản trị và công cụ back-office; back-office ERP, CRM, HRM, kế toán, kho và POS; công cụ nội bộ và màn hình ứng dụng B2B SaaS. Skill không dành cho landing page hay website marketing. Với những trang đó, hãy dùng một skill về thẩm mỹ như `frontend-design`.
+Skill dành cho các màn hình nằm sau trang đăng nhập: trang quản trị và công cụ back-office; back-office ERP, CRM, HRM, kế toán, kho và POS; công cụ nội bộ và màn hình ứng dụng B2B SaaS. Skill không dành cho landing page hay website marketing. Với những trang đó, hãy dùng một skill về thẩm mỹ như `frontend-design`.
 
 Nếu dự án đã có design system, skill giữ nguyên component và token của bạn và áp dụng các quy tắc về bố cục, trạng thái và hành vi. Khi bạn áp dụng skill cho toàn bộ app hoặc yêu cầu thiết kế lại toàn bộ app, skill thay các giá trị mang dấu hiệu template trong theme do chính dự án định nghĩa (sidebar tối, gradient, đổ bóng card, bo góc quá lớn), giữ màu nhấn và màu thương hiệu của bạn, và liệt kê những gì đã thay.
 
@@ -230,7 +230,7 @@ Nếu dự án đã có design system, skill giữ nguyên component và token c
 
 Dựa trên repository của từng skill, tính đến ngày 2026-11-04.
 
-| Skill | Trọng tâm | Quy trình cho màn hình quản lý |
+| Skill | Trọng tâm | Quy trình cho màn hình quản trị |
 |---|---|---|
 | `anthropics/skills` · `frontend-design` | Thẩm mỹ khác biệt, "chấp nhận rủi ro thẩm mỹ" | Không phải mục tiêu của nó |
 | `nextlevelbuilder/ui-ux-pro-max` | Danh mục phong cách và loại sản phẩm | Ít (một dòng về thao tác hàng loạt) |
@@ -240,7 +240,7 @@ Dựa trên repository của từng skill, tính đến ngày 2026-11-04.
 
 **Trên màn hình quản trị** (chấm mù, cùng 12 đề viết độc lập, mỗi đề một trang, Claude Sonnet 5.5), enterprise-admin-ui đạt 44% checklist nghiệm thu, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% và không dùng skill 19%. Đây là lĩnh vực sở trường của skill này, và các skill khác chạy mà không có script của chúng. [Phương pháp và dữ liệu](docs/results.md#how-it-compares)
 
-Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm mỹ cho website marketing và skill này cho ứng dụng sau màn hình đăng nhập.
+Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm mỹ cho website marketing và skill này cho ứng dụng sau trang đăng nhập.
 
 ## Câu hỏi thường gặp
 

@@ -18,7 +18,7 @@ People use management software all day to find records, change them safely and s
 
 ## Workflow
 
-1. **Read `DESIGN.md`** at the project root. If the project has no DESIGN.md and more than one screen, create it from `assets/DESIGN.template.md` before changing any screen, whatever the request is called (apply, improve, redesign). Fill product, roles, locale, status vocabulary and the accent the project uses from the user or the code. A single standalone file needs no DESIGN.md.
+1. **Read `DESIGN.md`** at the project root. If the project has no DESIGN.md and more than one screen, create it from `assets/DESIGN.template.md` before changing any screen, whatever the request is called (apply, improve, redesign). Fill product, roles, locale, status vocabulary and the accent the project uses from the user or the code. A single standalone file needs no DESIGN.md. A task on one screen reads DESIGN.md but never changes it unless the user asks; put anything worth recording in the reply.
 2. **Shared patterns:** when the task builds, redesigns or applies this skill to two or more screens:
    - List how each screen does pagination, the filter bar, the page header, status badges, dates and table rows.
    - Choose one implementation for each: what DESIGN.md already records wins; otherwise use the defaults in its Shared patterns section, and add that section when an existing DESIGN.md lacks it.

@@ -2,7 +2,7 @@
 
 **English** · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.5.10](https://img.shields.io/badge/version-0.5.10-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
 
 **Admin screens that work on day one.**
 
@@ -17,7 +17,7 @@ enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub 
 ## Measured, not claimed
 
 - **Blind result:** 19% → 44% of what each screen needed, without and with the skill, on 12 screens it was never tuned for (Claude Sonnet 5.5, skill v0.5.8). That is more than double, but still less than half of what a screen needs, so review what it builds. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
-- **Consistency result:** on a five-page test app, the current skill on `main` kept pagination and filters the same on every page in 4 of 4 runs; an earlier version of the skill did in 0 of 4. Over all eight runs of the current skill, four of them on a variant with its own theme, the filter bar matched in 6 of 8. Measured on 2026-12-02 with one model, one test app and its variant, and a grader the project built. The change is listed under Unreleased in the [changelog](CHANGELOG.md), so release 0.5.10 does not include it. [Details and limits](docs/results.md#consistency-across-pages)
+- **Consistency result:** on a five-page test app, version 0.6.0 of the skill kept pagination and filters the same on every page in 4 of 4 runs; an earlier version of the skill did in 0 of 4. Over all eight runs of the current skill, four of them on a variant with its own theme, the filter bar matched in 6 of 8. Measured on 2026-12-02 with one model, one test app and its variant, and a grader the project built. [Details and limits](docs/results.md#consistency-across-pages)
 - **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 26% to 33%. Put them in your prompt or your project's docs. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## What changes in your screens

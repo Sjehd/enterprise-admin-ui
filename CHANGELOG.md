@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-06
+
 ### Added
 - Workflow step 2, Shared patterns: when a task covers two or more screens, the agent lists how each screen does pagination, the filter bar, the page header, status badges, dates and table rows, chooses one implementation for each, builds it once and moves every screen to it. A different pattern needs a reason in DESIGN.md. A task on one screen of a larger app uses the patterns for what it builds or changes, leaves the other screens alone, and names the screens that differ in the reply with an offer to move them; DESIGN.md is not edited. An existing DESIGN.md without the section gets it, and what DESIGN.md already records wins. Review mode compares the screens with each other, and the manual checklist has a same-pager, same-filters, same-header item that also works without a DESIGN.md.
 - `## Shared patterns` in `assets/DESIGN.template.md`, a table with defaults for pagination, filter bar, page header, status badge, dates and numbers, table rows, and empty, loading and error states. The references `filters-search.md`, `tables.md` and `navigation-layout.md` say to choose each once per app.
@@ -238,6 +240,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `scripts/audit.js`, a dependency-free browser audit (17 rules, 0–100 score). Version 0.2.0 replaces the tracked-uppercase rule with `uppercase-text`.
 - Benchmark: 8 briefs plus 3 held-out briefs with acceptance checklists, and runs without and with the skill. Kept in the development repository, not published here.
 
+[0.6.0]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.6.0
 [0.5.10]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.5.10
 [0.5.9]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.5.9
 [0.5.8]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.5.8

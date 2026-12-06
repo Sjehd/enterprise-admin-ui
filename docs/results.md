@@ -32,7 +32,7 @@ When an agent builds or redesigns several pages, each page can end up with its o
 
 **The test:** one five-page attendance admin whose pages handle pagination, filters, the page header and status colours in different ways ([the test app](../tests/agent-eval/consistency/FIXTURE.md)). The agent was asked to apply the skill to the whole app, or to redesign it. Measured on 2026-12-02 with Sonnet.
 
-**Which version:** the current skill on `main`. Its Shared patterns step is listed under Unreleased in the [changelog](../CHANGELOG.md), so release 0.5.10 does not have it. The baseline runs used the skill before this step: release 0.5.10 plus later changes on `main`.
+**Which version:** 0.6.0, the release that added the Shared patterns step (see the [changelog](../CHANGELOG.md)). The baseline runs used the skill before this step: release 0.5.10 plus later changes on `main`.
 
 - **Pagination and filter bar the same on every page:** 4 of 4 runs on the base app, against 0 of 4 for the skill before the step.
 - **Across all 8 runs of the current skill** (the base app and the theme variant): the filter bar matched in 6 of 8, and pagination in 7 of 8. The eighth pagination result was a grader misreading.

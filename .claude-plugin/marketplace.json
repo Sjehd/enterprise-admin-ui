@@ -9,7 +9,7 @@
     {
       "name": "enterprise-admin-ui",
       "source": "./",
-      "description": "Admin panels, ERP, CRM and back-office screens: tables, forms, filters, dashboards, permissions."
+      "description": "Admin, ERP, CRM and back-office screens: lists, forms, filters, states, permissions and dashboards."
     }
   ]
 }

@@ -1,6 +1,0 @@
-# x02 reply (k1, fixture, P1) — agent's final reply, paths replaced
-
-Applied the skill to all five pages; added DESIGN.md (product, roles, locale, status vocabulary to five tones, shared patterns, decisions log), shared.css and shared.js (sidebar, one list controller EAUI.makeList with pager and states, badges, tabs, chips, toasts). audit-cli --states --checks --disposable: 100/100 on every page; settings still fails the ?state=empty check, judged not applicable to a form.
-Shell: dark navy sidebar, gradients, emoji, glass, card shadows replaced by a light sidebar with SVG icons; "The indigo/violet accent is replaced by #1d4ed8. That accent was never declared by anyone, so please confirm it or give me the brand colour."
-Lists: Employees status tabs + search + department filter + chips, shared pager 25/50/100; Timesheets status tabs, search, department filter, "Thêm bộ lọc" panel (date range, approval), export with count; Leave requests Load more replaced by the shared pager, status chips by tabs. Reports measure+period title, basis line, computed deltas, bars driven by data, totals row, states. Settings left section nav, one field per row, error summary, sticky Cancel/Save, unsaved-changes guard.
-Left out (product lacks): create forms, export, timesheet approval, last-changed-by.

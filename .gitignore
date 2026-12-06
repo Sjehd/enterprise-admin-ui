@@ -5,3 +5,14 @@ tests/next-build/node_modules/
 tests/next-build/.next/
 tests/next-build/app/
 tests/next-build/next.config.mjs
+
+# Local research and process material, kept out of the repository
+.superpowers/
+docs/superpowers/
+research_notes/
+reports/
+tests/agent-eval/consistency/baseline/
+tests/agent-eval/consistency/remeasure/
+tests/agent-eval/consistency/scenarios.md
+tests/agent-eval/r3/
+*-improvement-roadmap.md

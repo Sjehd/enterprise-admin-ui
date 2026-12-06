@@ -2,7 +2,7 @@
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.5.10](https://img.shields.io/badge/version-0.5.10-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
 
 **Màn hình quản trị chạy đúng ngay từ ngày đầu.**
 
@@ -17,7 +17,7 @@ enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và Git
 ## Kết quả đo được, không phải lời tuyên bố
 
 - **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 19% những gì mỗi màn hình cần khi không có skill, và 44% khi có skill (Claude Sonnet 5.5, skill v0.5.8). Tức là tăng hơn gấp đôi, nhưng vẫn chưa tới một nửa những gì một màn hình cần, nên bạn cần review những gì skill dựng. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
-- **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill hiện tại trên `main` giữ phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy; với một phiên bản trước đó của skill, kết quả là 0/4. Trong cả tám lượt chạy skill hiện tại (bốn lượt trong số đó trên một biến thể có theme riêng), thanh bộ lọc khớp nhau ở 6/8 lượt. Đo ngày 2026-12-02 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. Thay đổi này nằm trong mục Unreleased của [changelog](CHANGELOG.md), nên bản phát hành 0.5.10 chưa có thay đổi này. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
+- **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill phiên bản 0.6.0 giữ phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy; với một phiên bản trước đó của skill, kết quả là 0/4. Trong cả tám lượt chạy skill hiện tại (bốn lượt trong số đó trên một biến thể có theme riêng), thanh bộ lọc khớp nhau ở 6/8 lượt. Đo ngày 2026-12-02 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
 - **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc tài liệu của dự án. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## Màn hình của bạn thay đổi thế nào

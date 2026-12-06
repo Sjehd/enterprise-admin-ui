@@ -2,7 +2,7 @@
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · **简体中文**
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.5.10](https://img.shields.io/badge/version-0.5.10-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
 
 **第一天就能用的管理后台界面。**
 
@@ -17,7 +17,7 @@ enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Curs
 ## 实测，而非自称
 
 - **盲评结果：** 在 12 个从未针对其调优的界面上（Claude Sonnet 5.5，技能 v0.5.8），不使用本技能时，页面完成了每个界面所需内容的 19%；使用后为 44%。提升超过一倍，但仍不到一个界面所需内容的一半，因此它构建的内容需要你审查。验收清单为独立编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
-- **一致性结果：** 在一个五页的测试应用中，`main` 上当前版本的技能在 4/4 次运行中让所有页面的分页和筛选保持一致，而技能的早期版本为 0/4 次。当前技能的全部 8 次运行（其中 4 次在一个自带主题的变体上）中有 6 次筛选栏一致。测量于 2026-12-02，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。这项改动列在[更新日志](CHANGELOG.md)的 Unreleased 下，因此 0.5.10 版本不包含它。[详情与局限](docs/results.md#consistency-across-pages)
+- **一致性结果：** 在一个五页的测试应用中，技能 0.6.0 版本在 4/4 次运行中让所有页面的分页和筛选保持一致，而技能的早期版本为 0/4 次。当前技能的全部 8 次运行（其中 4 次在一个自带主题的变体上）中有 6 次筛选栏一致。测量于 2026-12-02，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。[详情与局限](docs/results.md#consistency-across-pages)
 - **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 26% 提高到 33%。请把它们写进提示词或项目文档。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## 你的界面会有什么变化

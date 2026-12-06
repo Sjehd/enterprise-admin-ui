@@ -49,7 +49,7 @@ Inject `scripts/audit.js` and run `enterpriseAdminAudit({ pageType: 'list' })`. 
 - row height and stacked rows;
 - numeric alignment and tabular figures;
 - a table pushed below the first screen on list pages;
-- list pagination: a pager without the range or total and a page-size select, or "Load more" below a record list;
+- list pagination: a pager that lacks the range or total, or lacks a page-size select, or "Load more" below a record list;
 - control names and target size;
 - text contrast;
 - gradients, glass and card shadows;

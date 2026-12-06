@@ -16,8 +16,8 @@ enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub 
 
 ## Measured, not claimed
 
-- **Blind result:** 19% → 44% of what each screen needed, without and with the skill, on 12 screens it was never tuned for. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
-- **Consistency result:** on a five-page test app, pagination and filters were the same on every page in 4 of 4 runs of the current skill on `main`, against 0 of 4 for an earlier version of the skill. Across all eight runs of the current skill, the filter bar matched in 6 of 8. These runs used one test app, one model and a grader the project built (2026-12-02). The change is listed under Unreleased in the [changelog](CHANGELOG.md), so release 0.5.10 does not include it. [Details and limits](docs/results.md#consistency-across-pages)
+- **Blind result:** 19% → 44% of what each screen needed, without and with the skill, on 12 screens it was never tuned for (Claude Sonnet 5.5, skill v0.5.8). That is more than double, but still less than half of what a screen needs, so review what it builds. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
+- **Consistency result:** on a five-page test app, the current skill on `main` kept pagination and filters the same on every page in 4 of 4 runs; an earlier version of the skill did in 0 of 4. Over all eight runs of the current skill, four of them on a variant with its own theme, the filter bar matched in 6 of 8. Measured on 2026-12-02 with one model, one test app and its variant, and a grader the project built. The change is listed under Unreleased in the [changelog](CHANGELOG.md), so release 0.5.10 does not include it. [Details and limits](docs/results.md#consistency-across-pages)
 - **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 26% to 33%. Put them in your prompt or your project's docs. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## What changes in your screens
@@ -25,7 +25,7 @@ enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub 
 | Common in a first draft | With the skill, your users get |
 |---|---|
 | A table with a search box and nothing else | Filters with removable chips, and a result count that follows them ("12 of 48 orders"), so they always know what they are looking at |
-| A form that throws away the input when saving fails | Errors next to each field, a summary that takes focus, and everything they typed still there |
+| A form that throws away the input when saving fails | Errors next to each field, focus on the first field to fix, a summary at the top when there are three or more errors, and everything they typed still there |
 | A Delete button that deletes at once | A confirmation that names the record and what happens to it, before anything is lost |
 | A blank area while loading, and nothing when the request fails | A skeleton while loading, an error with Retry, and an empty state that offers the next action |
 | Small grey ALL-CAPS labels and KPI tiles on every page | Readable 14px text in sentence case, and the table in the first screen, where the work starts |
@@ -169,9 +169,9 @@ Examples:
 /enterprise-admin-ui Review app/orders/page.tsx
 ```
 
-- **Build a screen:** name the screen and its data. In a project with several screens, the skill first creates `DESIGN.md` (product, roles, locale, status names) from your answers or the code, and later screens follow it.
+- **Build a screen:** name the screen and its data. In a project with several screens, the skill first creates `DESIGN.md` from your answers or the code, and later screens follow it.
 - **Review:** ask it to "review" or "audit". It lists findings as `path:line — rule — fix`, grouped by level (`data`, `states`, `a11y`, `layout`, `tells`), and changes code only when you ask for fixes.
-- **No command needed:** in Claude Code, the skill loaded on its own for 20/20 management-screen prompts. As intended, it loaded for none of 10 landing-page prompts ([how this was tested](docs/results.md#triggering-on-its-own)). Other agents are not measured yet. Naming the skill makes sure.
+- **No command needed:** in Claude Code, the skill loaded on its own for 20/20 management-screen prompts. It stayed off, as intended, for all 10 landing-page prompts ([how this was tested](docs/results.md#triggering-on-its-own)). Other agents are not measured yet. Name the skill to be sure.
 
 ## How it works
 
@@ -181,7 +181,7 @@ Examples:
 
 **States and saving.** Every list and section that shows data gets an empty state with its next action, a skeleton while loading, and an error with Retry. Forms validate each field as people leave it, keep their input when saving fails, and warn before unsaved changes are lost.
 
-**An audit to check the result.** The skill ships a browser audit with no dependencies. It measures what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and you can run it in CI. See [the audit](docs/audit.md).
+**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 23 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and you can run it in CI. See [the audit](docs/audit.md).
 
 <details>
 <summary><b>What's inside</b></summary>

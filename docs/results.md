@@ -2,7 +2,7 @@
 
 [README](../README.md) · [The audit](audit.md)
 
-Every number on this page comes with its scope: how many screens, which model, and who reviewed the pages. The benchmark's pages, screenshots, audits and reviews are public, so you can check any of them.
+Every number on this page comes with its scope: how many screens, which model, and who reviewed the pages. The benchmark's pages, screenshots, audits and reviews are public, so you can check any benchmark number yourself.
 
 ## Two kinds of numbers
 
@@ -10,14 +10,14 @@ The benchmark gives two kinds of numbers. They answer different questions, so re
 
 | Question | How it is measured | Without | With the skill |
 |---|---|---|---|
-| **Does the page do what the screen needs?** | An acceptance checklist per screen, written by an agent that never read the skill. One reviewer per page, who does not know which setup built it. 12 screens, 108 items per side | 19% | **44%** |
+| **Does the page do what the screen needs?** | An acceptance checklist per screen, written by an agent that never read the skill. One reviewer per page, who does not know which setup built it. 12 screens, 108 items per side, Claude Sonnet 5.5 with skill v0.5.8 | 19% | **44%** |
 | Does the page follow the skill's own rules? | The skill's audit (`audit.js`): text size, contrast, alignment, row height and template tells, scored 0–100. Same 12 screens, median score | 69 | 90 |
 
 A page can score 100 on the audit and still miss much of what its screen needs. The audit checks the rules a browser can measure; the checklist checks whether the screen does its job. Judge the skill by the first row: it more than doubles what agents get right and still leaves more than half for your review.
 
 ## Where it helps, and where it cannot
 
-On the same 12 screens:
+On the same 12 screens (Claude Sonnet 5.5, skill v0.5.8):
 - **By theme:** empty, loading and error states 12% → 59%; search, filters and counts 16% → 54%; a confirmation before deleting 25% → 63%.
 - **UI behaviour** (states, filters and counts, formatting, confirmations, keyboard access, print, export): 14% → **51%**.
 - **Business rules the prompt did not state** (statutory payroll deductions, masking secrets in an audit log): 26% → 33%. Put those in your prompt or your project's docs; the skill does not know your business.
@@ -38,7 +38,7 @@ When an agent builds or redesigns several pages, each page can end up with its o
 - **Across all 8 runs of the current skill** (the base app and the theme variant): the filter bar matched in 6 of 8, and pagination in 7 of 8. The eighth pagination result was a grader misreading.
 - **A variant with a shared AI theme** ([the theme variant](../tests/agent-eval/consistency/FIXTURE-THEME.md)): the template-tell theme values were replaced and the accent kept in 4 of 4 runs of the current skill.
 
-**Limits:** one fixture family, one model and a self-built grader ([`grade.mjs`](../tests/agent-eval/consistency/grade.mjs)). Read these numbers as a signal on one kind of app, not as a general rate.
+**Limits:** one test app and its variant, one model and a self-built grader ([`grade.mjs`](../tests/agent-eval/consistency/grade.mjs)). The run outputs are not published; the test app and the grader are. Read these numbers as a signal on one kind of app, not as a general rate.
 
 ## How it compares
 

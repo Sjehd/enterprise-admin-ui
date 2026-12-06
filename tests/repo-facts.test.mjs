@@ -32,19 +32,19 @@ const READMES = {
   'README.md': {
     skillLines: /SKILL\.md`?\s+(?:is\s+)?(\d+) lines/g,
     references: /references\/\s+(\d+) files/g,
-    rules: /audit\.js\s+.*?(\d+) rules/g,
+    rules: /audit\.js`?\s+.*?(\d+) rules/g,
     antiPatterns: /(\d+) "AI template" tells/g,
   },
   'README.vi.md': {
     skillLines: /SKILL\.md`?\s+(?:dài\s+)?(\d+) dòng/g,
     references: /references\/\s+(\d+) file/g,
-    rules: /audit\.js\s+.*?(\d+) quy tắc/g,
+    rules: /audit\.js`?\s+.*?(\d+) quy tắc/g,
     antiPatterns: /(\d+) dấu hiệu "template AI"/g,
   },
   'README.zh-CN.md': {
     skillLines: /SKILL\.md`?\s+(?:共\s+)?(\d+) 行/g,
     references: /references\/\s+(\d+) 个文件/g,
-    rules: /audit\.js\s+.*?(\d+) 条规则/g,
+    rules: /audit\.js`?\s+.*?(\d+) 条规则/g,
     antiPatterns: /(\d+) 个“AI 模板”痕迹/g,
   },
 };

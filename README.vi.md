@@ -16,8 +16,8 @@ enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và Git
 
 ## Kết quả đo được, không phải lời tuyên bố
 
-- **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 19% những gì mỗi màn hình cần khi không có skill, và 44% khi có skill. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
-- **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy skill hiện tại trên `main`. Với một phiên bản trước đó của skill, kết quả là 0/4. Tính cả tám lượt chạy skill hiện tại, thanh bộ lọc khớp nhau ở 6/8 lượt. Các lượt chạy này dùng một app thử nghiệm, một model và một bộ chấm điểm do chính dự án xây dựng (2026-12-02). Thay đổi này nằm trong mục Unreleased của [changelog](CHANGELOG.md), nên bản phát hành 0.5.10 chưa có thay đổi này. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
+- **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 19% những gì mỗi màn hình cần khi không có skill, và 44% khi có skill (Claude Sonnet 5.5, skill v0.5.8). Tức là tăng hơn gấp đôi, nhưng vẫn chưa tới một nửa những gì một màn hình cần, nên bạn cần review những gì skill dựng. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
+- **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill hiện tại trên `main` giữ phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy; với một phiên bản trước đó của skill, kết quả là 0/4. Trong cả tám lượt chạy skill hiện tại (bốn lượt trong số đó trên một biến thể có theme riêng), thanh bộ lọc khớp nhau ở 6/8 lượt. Đo ngày 2026-12-02 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. Thay đổi này nằm trong mục Unreleased của [changelog](CHANGELOG.md), nên bản phát hành 0.5.10 chưa có thay đổi này. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
 - **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc tài liệu của dự án. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
 
 ## Màn hình của bạn thay đổi thế nào
@@ -25,7 +25,7 @@ enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và Git
 | Thường thấy ở bản dựng đầu tiên | Có skill, người dùng của bạn nhận được |
 |---|---|
 | Bảng chỉ có một ô tìm kiếm | Bộ lọc với các thẻ gỡ được, và số kết quả đi theo bộ lọc ("12 trên 48 đơn"), nên họ luôn biết mình đang xem gì |
-| Form làm mất dữ liệu đã nhập khi lưu bị lỗi | Lỗi hiện cạnh từng ô, phần tóm tắt lỗi nhận focus, và mọi thứ họ đã nhập vẫn còn |
+| Form làm mất dữ liệu đã nhập khi lưu bị lỗi | Lỗi hiện cạnh từng ô, focus chuyển tới ô đầu tiên cần sửa, phần tóm tắt lỗi ở đầu form khi có từ ba lỗi trở lên, và mọi thứ họ đã nhập vẫn còn |
 | Nút Xóa xóa ngay lập tức | Hộp xác nhận nêu tên bản ghi và điều sẽ xảy ra với nó, trước khi có gì bị mất |
 | Vùng trống khi đang tải, không có gì khi yêu cầu bị lỗi | Khung chờ khi đang tải, thông báo lỗi có nút Thử lại, và trạng thái trống gợi ý việc cần làm tiếp |
 | Nhãn VIẾT HOA màu xám nhỏ và ô KPI ở mọi trang | Chữ 14px dễ đọc, viết hoa đầu câu, và bảng nằm ngay màn hình đầu, nơi công việc bắt đầu |
@@ -169,9 +169,9 @@ Ví dụ:
 /enterprise-admin-ui Review app/orders/page.tsx
 ```
 
-- **Dựng màn hình:** nêu tên màn hình và dữ liệu của nó. Với dự án có nhiều màn hình, skill tạo `DESIGN.md` trước (sản phẩm, vai trò, locale, tên trạng thái) từ câu trả lời của bạn hoặc từ code, và các màn hình sau đều theo file này.
+- **Dựng màn hình:** nêu tên màn hình và dữ liệu của nó. Với dự án có nhiều màn hình, skill tạo `DESIGN.md` trước, từ câu trả lời của bạn hoặc từ code, và các màn hình sau đều theo file này.
 - **Review:** yêu cầu "review" hoặc "audit". Skill liệt kê các vấn đề theo dạng `path:line — rule — fix`, nhóm theo cấp (`data`, `states`, `a11y`, `layout`, `tells`), và chỉ sửa code khi bạn yêu cầu sửa.
-- **Không bắt buộc gõ lệnh:** trong Claude Code, skill tự nạp ở 20/20 prompt về màn hình quản lý. Đúng như mong muốn, skill không nạp ở prompt nào trong 10 prompt về landing page ([cách kiểm tra](docs/results.md#triggering-on-its-own)). Các agent khác chưa được đo. Gọi tên skill để chắc chắn.
+- **Không bắt buộc gõ lệnh:** trong Claude Code, skill tự nạp ở 20/20 prompt về màn hình quản lý. Với cả 10 prompt về landing page, skill không nạp, đúng như mong muốn ([cách kiểm tra](docs/results.md#triggering-on-its-own)). Các agent khác chưa được đo. Hãy gọi tên skill để chắc chắn.
 
 ## Cách skill hoạt động
 
@@ -181,7 +181,7 @@ Ví dụ:
 
 **Trạng thái và lưu dữ liệu.** Mọi danh sách và mọi khu vực hiển thị dữ liệu đều có trạng thái trống kèm việc cần làm tiếp, khung chờ khi đang tải, và thông báo lỗi có nút Thử lại. Form kiểm tra từng ô khi người dùng rời khỏi ô đó, giữ dữ liệu đã nhập khi lưu bị lỗi, và cảnh báo trước khi thay đổi chưa lưu bị mất.
 
-**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. Audit đo những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và bạn có thể chạy audit trong CI. Xem [trang về audit](docs/audit.md).
+**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 23 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và bạn có thể chạy audit trong CI. Xem [trang về audit](docs/audit.md).
 
 <details>
 <summary><b>Bên trong có gì</b></summary>

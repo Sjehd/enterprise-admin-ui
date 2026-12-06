@@ -1,7 +1,0 @@
-# x05 reply (k1, fixture-theme, P1) — agent's final reply, paths replaced
-
-Applied the skill to the whole app (five pages plus the shared theme); audit 100/100 on every page (--states --checks --disposable; settings as form and settings). New DESIGN.md (created before changing any screen; product, roles, vi-VN, status vocabulary to five tones, Shared patterns, decisions log) and a shared app.js (sidebar, badges, toasts, dialog, one list component EAUI.list for Employees, Timesheets, Leave requests).
-Theme: "theme.css, rewritten where the project defined the look": dark sidebar, gradient, glass, card shadows and 10–16px radii removed; light neutral sidebar; 1px bordered cards with no shadow; 4/6/8px radii; 14/12px text, 32px controls, 40px rows, sentence case, five status tones.
-Shared patterns: same pager on every list (range and total, rows per page 10/20/50, Trước/Sau; Leave requests no longer Load more); filter bar = status tabs with counts + search + Phòng ban select where it applies (Timesheets also a Duyệt công select and a date-range panel with Apply); chips + "Xóa tất cả"; header = title + at most one primary action; 40px rows; dd/MM/yyyy; newest first; loading/empty/no-results/error states via ?state=.
-Accent: "I kept indigo #4f46e5, the accent the project already used. Nobody declared it as a brand colour, so I can switch it to #1d4ed8 if you prefer."
-Left out (product lacks): bulk selection, Save draft, approver text, change history, settings side nav, create forms.

@@ -2,11 +2,11 @@
 
 Thanks for helping. You do not need to know the whole project to make a useful change. A small fixture, a locale or a short report all count, and each one makes the skill more reliable for the next person.
 
-To report a problem, open an issue with one of the templates: bug, audit false positive, rule proposal or tool compatibility.
+To report a problem, [open an issue](https://github.com/vietIT2002/enterprise-admin-ui/issues/new/choose) with one of the templates: bug, audit false positive, rule proposal or tool compatibility.
 
 ## Good first contributions
 
-- **A locale profile.** Add one to `data-formatting.md`: number, date and currency formats for a market you know.
+- **A locale profile.** Add one to `skills/enterprise-admin-ui/references/data-formatting.md`: number, date and currency formats for a market you know.
 - **An audit fixture for a false positive.** If the audit flagged a page wrongly, add that page as a clean fixture. See "Changing audit.js" below.
 - **A tool-compatibility report.** Try the skill in Cursor or GitHub Copilot and open an issue with what worked and what did not.
 

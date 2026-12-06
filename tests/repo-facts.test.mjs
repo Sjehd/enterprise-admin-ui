@@ -89,6 +89,7 @@ test('SKILL.md: a task on one screen leaves DESIGN.md alone unless the user asks
   const step = skill.split('\n').find((l) => l.startsWith('1. **Read `DESIGN.md`**'));
   assert.ok(step, 'workflow step 1');
   assert.ok(step.includes('A task on one screen reads DESIGN.md but never changes it unless the user asks'), 'step 1 carries the guard');
+  assert.ok(step.includes('put anything worth recording in the reply'), 'step 1 says where the information goes');
 });
 
 test('SKILL.md: the References table lists every reference file', () => {

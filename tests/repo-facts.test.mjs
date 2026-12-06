@@ -1,9 +1,9 @@
 // The numbers and names the READMEs, manifests and CHANGELOG state must match the files they describe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { ROOT } from '../tools/build-adapters.mjs';
 
 const require = createRequire(import.meta.url);
@@ -32,27 +32,26 @@ const READMES = {
   'README.md': {
     skillLines: /SKILL\.md`?\s+(?:is\s+)?(\d+) lines/g,
     references: /references\/\s+(\d+) files/g,
-    rules: /audit\.js\s+.*?(\d+) rules/g,
+    rules: /audit\.js`?\s+.*?(\d+) rules/g,
     antiPatterns: /(\d+) "AI template" tells/g,
   },
   'README.vi.md': {
     skillLines: /SKILL\.md`?\s+(?:dài\s+)?(\d+) dòng/g,
     references: /references\/\s+(\d+) file/g,
-    rules: /audit\.js\s+.*?(\d+) quy tắc/g,
+    rules: /audit\.js`?\s+.*?(\d+) quy tắc/g,
     antiPatterns: /(\d+) dấu hiệu "template AI"/g,
   },
   'README.zh-CN.md': {
     skillLines: /SKILL\.md`?\s+(?:共\s+)?(\d+) 行/g,
     references: /references\/\s+(\d+) 个文件/g,
-    rules: /audit\.js\s+.*?(\d+) 条规则/g,
+    rules: /audit\.js`?\s+.*?(\d+) 条规则/g,
     antiPatterns: /(\d+) 个“AI 模板”痕迹/g,
   },
 };
 const BADGES = {
-  references: /badge\/references-(\d+)-/g,
-  rules: /badge\/audit%20rules-(\d+)-/g,
   version: /badge\/version-(\d+\.\d+\.\d+)-/g,
 };
+const DOCS_PAGES = ['docs/audit.md', 'docs/results.md'];
 
 test('the measured facts look sane', () => {
   assert.ok(facts.references.length > 0 && facts.skillLines > 0 && facts.rules > 0 && facts.antiPatterns > 0, JSON.stringify(facts));
@@ -107,8 +106,59 @@ test('SKILL.md and every README name each file in scripts/ and assets/', () => {
 });
 
 test('docs show the audit CLI with its skill folder, since it runs from the project, not from the skill', () => {
-  const docs = ['README.md', 'README.vi.md', 'README.zh-CN.md', 'CHANGELOG.md', `${SKILL_DIR}/SKILL.md`, ...facts.references.map((f) => `${SKILL_DIR}/references/${f}`)];
+  const docs = ['README.md', 'README.vi.md', 'README.zh-CN.md', ...DOCS_PAGES, 'CHANGELOG.md', `${SKILL_DIR}/SKILL.md`, ...facts.references.map((f) => `${SKILL_DIR}/references/${f}`)];
   for (const file of docs) assert.doesNotMatch(read(file), /node scripts\/audit-cli\.mjs/, `${file}: write node <skill folder>/scripts/audit-cli.mjs`);
+});
+
+// The lines of a Markdown file outside fenced code blocks.
+const prose = (text) => {
+  let fence = null;
+  return text.split('\n').filter((line) => {
+    const open = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (open && (!fence || (open[1][0] === fence[0] && open[1].length >= fence.length))) {
+      fence = fence ? null : open[1];
+      return false;
+    }
+    return !fence;
+  });
+};
+
+// GitHub's heading anchors: inline code and link syntax stripped, lower-case, letters, marks, digits, spaces,
+// hyphens and underscores kept, each space a hyphen; a repeated slug gets -1, -2 and so on.
+const anchors = (text) => {
+  const seen = new Map();
+  const slugs = new Set();
+  for (const line of prose(text)) {
+    const heading = line.match(/^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/);
+    if (!heading) continue;
+    const base = heading[1]
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/`/g, '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N} _-]/gu, '')
+      .replace(/ /g, '-');
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    slugs.add(count ? `${base}-${count}` : base);
+  }
+  return slugs;
+};
+
+test('relative links and in-page anchors in the READMEs and docs pages resolve', () => {
+  for (const doc of [...Object.keys(READMES), ...DOCS_PAGES]) {
+    const text = prose(read(doc)).join('\n').replace(/`[^`\n]*`/g, '');
+    for (const target of all(text, /\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
+      if (/^(?:https?|mailto):/i.test(target)) continue;
+      const hash = target.indexOf('#');
+      const path = decodeURIComponent(hash < 0 ? target : target.slice(0, hash));
+      const anchor = hash < 0 ? null : decodeURIComponent(target.slice(hash + 1));
+      const file = path ? posix.join(posix.dirname(doc), path) : doc;
+      assert.ok(existsSync(join(ROOT, file)), `${doc}: ${target} points at ${file}, which does not exist`);
+      if (anchor === null) continue;
+      assert.match(file, /\.md$/, `${doc}: ${target} has an anchor into a file that is not Markdown`);
+      assert.ok(anchors(read(file)).has(anchor), `${doc}: ${target} names no heading in ${file}`);
+    }
+  }
 });
 
 test('plugin manifests agree on name and version', () => {

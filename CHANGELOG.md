@@ -48,19 +48,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Docs
 - Benchmark COMPARE: on the 12 independent briefs, reviewed blind, enterprise-admin-ui passed 44% of the acceptance checklist, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% and no skill 19%. The READMEs report it under "How it compares", with the caveats.
-- READMEs open with the problems the skill fixes:
-  - tables with only a search box;
-  - forms that lose input when saving fails;
-  - deleting without a confirmation;
-  - missing loading and error states.
+- The READMEs lead with the promise, "Admin screens that work on day one", a "See it · Install · Try a prompt" row and three measured results, each linked to its details: the blind checklist (19% → 44% on 12 screens), consistency across pages, and the limits (business rules the prompt did not state). The audit and results detail moved to two new pages:
+  - `docs/audit.md`: running the audit from a terminal, `--states` and `--checks`, a browser console or Playwright, and what it measures;
+  - `docs/results.md`: two kinds of numbers (the independent checklist, 19% → 44%, and the skill's own audit, median 69 → 90), where the skill helps and where it cannot, consistency across pages, the comparison, triggering, and the earlier author-written measurements with why they look higher.
 
-  Then comes a "See it · Install · Try a prompt" row, and the measured result with numbers by theme (states 12% → 59%, search/filters/counts 16% → 54%, confirmations 25% → 63%). The install flags moved into a collapsed section.
+  The references and audit-rules badges were removed; the READMEs still state both counts, and the tests check them. A new test checks that relative links and in-page anchors in the READMEs and docs pages resolve. CONTRIBUTING suggests good first contributions, and the plugin descriptions match the README.
 - New README image: the same orders page from the same prompt and the same data (English, USD), without and with the skill. Each moment is cropped from the real pages: the first screen, a search with no results, and deleting an order.
-- Results now separate two questions:
-  - **"Does the page do what the screen needs?"**: the independent checklist, 19% → 44%;
-  - **"Does it follow the skill's own rules?"**: the audit, median 69 → 90.
-
-  A page can score 100 on the audit and still miss requirements. The earlier, author-written measurements moved into a collapsed section that says why they look higher.
 
 ## [0.5.10] — 2026-11-09
 

@@ -1,6 +1,14 @@
 # Contributing
 
-Thanks for helping. To report a problem, open an issue with one of the templates: bug, audit false positive, rule proposal or tool compatibility.
+Thanks for helping. You do not need to know the whole project to make a useful change. A small fixture, a locale or a short report all count, and each one makes the skill more reliable for the next person.
+
+To report a problem, [open an issue](https://github.com/vietIT2002/enterprise-admin-ui/issues/new/choose) with one of the templates: bug, audit false positive, rule proposal or tool compatibility.
+
+## Good first contributions
+
+- **A locale profile.** Add one to `skills/enterprise-admin-ui/references/data-formatting.md`: number, date and currency formats for a market you know.
+- **An audit fixture for a false positive.** If the audit flagged a page wrongly, add that page as a clean fixture. See "Changing audit.js" below.
+- **A tool-compatibility report.** Try the skill in Cursor or GitHub Copilot and open an issue with what worked and what did not.
 
 ## Setup
 
@@ -33,7 +41,7 @@ CI runs all of them on every push to `main` and every pull request. A failing te
 
 The snippets in `adapters/` copy four parts of `SKILL.md`: the "Every screen ships with" list, the Foundations table, the "Template tells to remove" table and the Verify checklist. After you change any of them, run `npm run build:adapters` and commit the result.
 
-When the line count of `SKILL.md` changes, update "248 lines" in the three READMEs. The test failure names each place.
+When the line count of `SKILL.md` changes, update the line count in the three READMEs. The test failure names each place.
 
 ## Changing audit.js
 
@@ -46,7 +54,7 @@ When the line count of `SKILL.md` changes, update "248 lines" in the three READM
 
   Use `content=""` for a page that must score 100.
 - **A false positive.** Add the page that was flagged wrongly as a clean fixture, then fix the rule.
-- **A new rule.** Add a fixture that fails it: a test checks that every rule fails on at least one fixture. Update the rule count in the READMEs and their badges.
+- **A new rule.** Add a fixture that fails it: a test checks that every rule fails on at least one fixture. Update the rule count in the three READMEs.
 - **Versions.** Bump `VERSION` in `audit.js` and describe the change under `[Unreleased]` in `CHANGELOG.md`.
 
 ## Adding a reference

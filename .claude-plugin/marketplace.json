@@ -1,6 +1,6 @@
 {
   "name": "enterprise-admin-ui",
-  "description": "Enterprise-grade UI for the apps behind the login.",
+  "description": "An Agent Skill that teaches coding agents how admin and back-office screens behave.",
   "owner": {
     "name": "vietIT2002",
     "url": "https://github.com/vietIT2002"
@@ -9,7 +9,7 @@
     {
       "name": "enterprise-admin-ui",
       "source": "./",
-      "description": "Admin panels, ERP, CRM and back-office screens: tables, forms, filters, dashboards, permissions."
+      "description": "Admin, ERP, CRM and back-office screens: lists, forms, filters, states, permissions and dashboards."
     }
   ]
 }

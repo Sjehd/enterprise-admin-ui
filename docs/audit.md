@@ -16,7 +16,21 @@ node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type li
 - The CLI opens the page at 1440×900 in an installed Chrome, Edge or Chromium and prints a score from 0 to 100.
 - It exits with 1 on an ✗ error, a failed state or a failed check, so an agent or a CI job can act on it. It exits with 2 when a page, state or check could not run.
 
-Run it with `--help` for every flag, including `--json`, `--strict`, `--cookie`, `--expect-text` and `--timeout`.
+Run it with `--help` for every flag, including `--json`, `--strict`, `--expect-text`, `--timeout` and `--no-sandbox`.
+
+## Pages behind a sign-in
+
+Give the audit a session cookie, and the text a signed-in page shows, so a redirect to the sign-in page fails setup instead of being graded:
+
+```bash
+node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type list --cookie-file session.txt --expect-text "Signed in as"
+```
+
+- `--cookie-file <path>` reads `name=value` cookies from a file, one per line. Lines starting with `#` are comments.
+- `--cookie-env <name>` reads them from an environment variable, such as a CI secret. Separate several with `;`.
+- `--cookie <name=value>` also works, but other local processes can read a command line. Use it only with a test session.
+
+Use a test account. With a cookie, the audit sees what that user sees.
 
 ## Check the states: `--states`
 
@@ -38,9 +52,39 @@ A check the page has no control for prints `?` (not verified), never a pass. Pas
 
 `--checks` clicks Delete only with `--disposable`. Add `--disposable` only for mock data or a test copy you can reset, never for a page connected to real data: a localhost frontend can still call a production API. Without it, `? confirm` means Delete was not checked, not that it passed.
 
+## In CI: the GitHub Action
+
+The repository is also a GitHub Action. Start your app in an earlier step, then add one step:
+
+```yaml
+- uses: vietIT2002/enterprise-admin-ui@main
+  with:
+    targets: http://localhost:3000/orders http://localhost:3000/customers
+    type: list
+```
+
+- The step fails on an ✗ error, like the CLI. Add `strict: true` to fail on warnings too.
+- `states: true` and `checks: true` turn on `--states` and `--checks`. `require`, `not-applicable`, `disposable` and `expect-text` work as the flags do. `args` takes any other flag, such as `--timeout 120`.
+- For pages behind a sign-in, pass `cookie: ${{ secrets.AUDIT_COOKIE }}`. The action hands it to the audit through an environment variable, never on a command line.
+- It uses the runner's Chrome. It needs Node.js 22 or later and sets up Node.js 24 when the runner has an older one.
+- Replace `@main` with a release tag to pin a version.
+
+Without GitHub, run `audit-cli.mjs` from a copy of the skill folder in any CI that has Node.js and Chrome.
+
 ## In a browser console or with Playwright
 
 Inject `scripts/audit.js` and run `enterpriseAdminAudit({ pageType: 'list' })`. With Playwright, use `page.addScriptTag({ path })`, then `page.evaluate(...)`.
+
+## What runs on your machine
+
+The skill asks your agent to run `audit-cli.mjs` before it hands a page back. Here is what that does.
+
+- **The browser.** It starts your installed Chrome, Edge or Chromium in headless mode, with a new empty profile in the temp folder. The profile is deleted when the run ends. A profile left by a run that was killed is deleted by a later run after a day. Your own browser profile, cookies and extensions are never used.
+- **The network.** `audit.js` and `audit-cli.mjs` send nothing to any address of their own: no telemetry and no update check, and the browser's background traffic (updates, sync, translation) is turned off. The page you audit loads whatever it loads, as it would in your browser.
+- **Your data.** Results go to the terminal, or to stdout with `--json`. Nothing is uploaded and no other file is written.
+- **Clicks.** Without `--checks`, the audit only reads the page. `--checks` types a search that matches nothing, reads the Export label without clicking it, and switches to print view. It clicks Delete only with `--disposable`, and then blocks every request that click sends with a method other than GET, HEAD or OPTIONS. Use `--disposable` only with mock data or a test copy.
+- **The sandbox.** Chrome's sandbox stays on. On Linux the audit turns it off only where it cannot start: as root, in a container or on CI. `--no-sandbox` turns it off by hand.
+- **The page templates.** `assets/templates/*.html` load Tailwind from `cdn.tailwindcss.com` when opened, so opening one contacts that CDN. They are prototypes to start from; your project's own build replaces the CDN.
 
 ## What it measures
 

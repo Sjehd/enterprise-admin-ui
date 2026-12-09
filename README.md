@@ -2,23 +2,37 @@
 
 **English** · [Tiếng Việt](README.vi.md) · [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+**Admin screens that work on day one.** enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub Copilot that teaches your coding agent how mature business software behaves. Use it for admin panels, back-office tools, ERP, CRM and other screens behind a login.
 
-**Admin screens that work on day one.**
+[![The same orders page from the same prompt and the same data. Without the skill: KPI cards above the table and ALL-CAPS column headers. With the skill: status tabs with counts, the result count with its total, sentence-case headers, row selection and Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)
 
-enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub Copilot that teaches your coding agent how mature business software behaves. Use it for admin panels, back-office tools, ERP, CRM and other screens behind a login.
+Install it from your project folder:
 
-| 1 · See it | 2 · Install | 3 · Try a prompt |
-|---|---|---|
-| [The same screens, without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3) | `npx skills add vietIT2002/enterprise-admin-ui`<br>Windows: `npx.cmd skills add vietIT2002/enterprise-admin-ui --copy` | `/enterprise-admin-ui Build the orders list page for our ERP: filters, bulk actions, pagination` |
+```bash
+npx skills add vietIT2002/enterprise-admin-ui
+```
 
-![The same orders page from the same prompt and the same data, without and with the skill: filters and result count, a search with no results, and deleting an order](docs/img/same-data-orders.png)
+On Windows PowerShell, run `npx.cmd skills add vietIT2002/enterprise-admin-ui --copy`. [Other ways to install](#install)
+
+Then try a prompt:
+
+```text
+/enterprise-admin-ui Build the orders list page for our ERP: filters, bulk actions, pagination
+/enterprise-admin-ui Review app/orders/page.tsx
+/enterprise-admin-ui Apply this skill to the whole app and keep our brand colour
+```
+
+[See every screen without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3). More moments from the orders page above: [a search with no results](docs/img/same-data-orders-2-no-results.png) and [deleting an order](docs/img/same-data-orders-3-delete.png).
 
 ## Measured, not claimed
 
 - **Blind result:** 19% → 44% of what each screen needed, without and with the skill, on 12 screens it was never tuned for (Claude Sonnet 5.5, skill v0.5.8). That is more than double, but still less than half of what a screen needs, so review what it builds. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
 - **Consistency result:** on a five-page test app, version 0.6.0 of the skill kept pagination and filters the same on every page in 4 of 4 runs; an earlier version of the skill did in 0 of 4. Over all eight runs of the current skill, four of them on a variant with its own theme, the filter bar matched in 6 of 8. Measured on 2026-12-02 with one model, one test app and its variant, and a grader the project built. [Details and limits](docs/results.md#consistency-across-pages)
 - **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 26% to 33%. Put them in your prompt or your project's docs. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
+
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+
+**Contents:** [What changes](#what-changes-in-your-screens) · [Install](#install) · [Use it](#use-it) · [How it works](#how-it-works) · [How it compares](#how-it-compares) · [FAQ](#faq) · [Contributing](#contributing)
 
 ## What changes in your screens
 
@@ -167,9 +181,11 @@ Examples:
 /enterprise-admin-ui Build the orders list page for our ERP: filters, bulk actions, pagination
 /enterprise-admin-ui Build the customer create/edit form with validation and Save draft
 /enterprise-admin-ui Review app/orders/page.tsx
+/enterprise-admin-ui Apply this skill to the whole app and keep our brand colour
 ```
 
 - **Build a screen:** name the screen and its data. In a project with several screens, the skill first creates `DESIGN.md` from your answers or the code, and later screens follow it.
+- **The whole app:** ask it to apply the skill to the whole app, or to redesign it. It records the decisions in `DESIGN.md`, moves every screen to one pager, filter bar and page header, and replaces template-tell values in your own theme (dark sidebar, gradients, card shadows) while keeping your brand colour. The reply lists what it replaced.
 - **Review:** ask it to "review" or "audit". It lists findings as `path:line — rule — fix`, grouped by level (`data`, `states`, `a11y`, `layout`, `tells`), and changes code only when you ask for fixes.
 - **No command needed:** in Claude Code, the skill loaded on its own for 20/20 management-screen prompts. It stayed off, as intended, for all 10 landing-page prompts ([how this was tested](docs/results.md#triggering-on-its-own)). Other agents are not measured yet. Name the skill to be sure.
 
@@ -181,7 +197,7 @@ Examples:
 
 **States and saving.** Every list and section that shows data gets an empty state with its next action, a skeleton while loading, and an error with Retry. Forms validate each field as people leave it, keep their input when saving fails, and warn before unsaved changes are lost.
 
-**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 23 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and you can run it in CI. See [the audit](docs/audit.md).
+**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 23 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and a GitHub Action runs it in CI. See [the audit](docs/audit.md), which also lists what it runs on your machine.
 
 <details>
 <summary><b>What's inside</b></summary>
@@ -228,17 +244,18 @@ If your project already has a design system, the skill keeps your components and
 
 ## How it compares
 
-Based on each skill's repository as of 2026-11-04.
+Based on each skill's repository as of 2026-12-09.
 
 | Skill | Focus | Management-screen workflow |
 |---|---|---|
-| `anthropics/skills` · `frontend-design` | Distinctive aesthetics, "aesthetic risk" | Not its goal |
-| `nextlevelbuilder/ui-ux-pro-max` | Catalogue of styles and product types | Light (a line on bulk actions) |
-| `Leonxlnx/taste-skill` | Art direction, app screens, a "tells" table | Partial |
-| `pbakaus/impeccable` | Design detector (62 rules), an "Operate" mode for app screens | Partial (no audit log or pagination) |
+| `anthropics/skills` · `frontend-design` | Distinctive, intentional visual design | Not its goal |
+| `nextlevelbuilder/ui-ux-pro-max-skill` | Searchable UI/UX design data for 23 stacks | Light (form and state rules, one row on bulk actions; no pagination, roles or audit log) |
+| `Leonxlnx/taste-skill` | Company websites, checked in a browser | Not its goal |
+| `pbakaus/impeccable` | Design commands and a detector (62 rules), an "Operate" mode for app screens | Partial (states, pagination, locale formats; no bulk actions, audit log or approvals) |
+| `thienanblog/awesome-ai-agent-skills` · `office-web-ui-system` | Dashboards, admin, CRM/ERP and CRUD screens | Partial (page types, filter bar, tables, states; no roles, audit log, approvals or locale formatting) |
 | **enterprise-admin-ui** | Deliberately unflashy business screens | Lists, filters, bulk actions, line-item forms, permissions, audit history, approvals, import, locale formatting, all states |
 
-**On management screens** (blind, the same 12 independently written briefs, one page each, Claude Sonnet 5.5), enterprise-admin-ui passed 44% of the acceptance checklist, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% and no skill 19%. These screens are this skill's home ground, and the other skills ran without their scripts. [Method and data](docs/results.md#how-it-compares)
+**On management screens** (blind, the same 12 independently written briefs, one page each, Claude Sonnet 5.5), enterprise-admin-ui passed 44% of the acceptance checklist, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% and no skill 19%. These screens are this skill's home ground, and the other skills ran without their scripts. office-web-ui-system was not part of that run. [Method and data](docs/results.md#how-it-compares)
 
 The skills work together. Use an aesthetics skill for the marketing site and this one for the app behind the login.
 
@@ -247,6 +264,8 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 **Will it fight my design system?** No. A design system from a library or an internal kit always wins. A theme your project defines itself is kept too, apart from its template-tell values, as [Scope](#scope-and-your-design-system) describes. A `DESIGN.md` in the project records your accent, density and status vocabulary, and the skill reads it first.
 
 **How many tokens does it cost?** `SKILL.md` is 257 lines (about 24 KB, roughly 6k tokens). References load only when the task needs them, for example `tables.md` for a table.
+
+**What does it run on my machine, and does any data leave it?** The skill is Markdown that your agent reads. The audit it asks the agent to run starts your installed Chrome or Edge in headless mode with a throwaway profile, sends nothing to any address of its own, and prints its report in the terminal. It clicks Delete only with `--disposable`, for mock data. Opening one of the page templates loads Tailwind from its CDN. [What runs on your machine](docs/audit.md#what-runs-on-your-machine)
 
 **Does it handle Vietnamese and other locales?** Yes. Formatting goes through `Intl` with the project locale. `data-formatting.md` has a vi-VN profile: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, `Asia/Ho_Chi_Minh` and diacritic-insensitive search.
 

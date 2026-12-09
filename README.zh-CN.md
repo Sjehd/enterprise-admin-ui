@@ -2,23 +2,37 @@
 
 [English](README.md) · [Tiếng Việt](README.vi.md) · **简体中文**
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+**第一天就能用的管理后台界面。** enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Cursor 和 GitHub Copilot，让你的编程 Agent 了解成熟的商业软件是怎样运作的。可用于管理后台、后台工具、ERP、CRM，以及其他登录后才能使用的界面。
 
-**第一天就能用的管理后台界面。**
+[![同一提示词、同一数据生成的同一订单页。未使用本技能：表格上方的 KPI 卡片、全大写的列标题。使用本技能：带数量的状态标签页、带合计金额的结果数、首字母大写的列标题、行选择和导出按钮](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)
 
-enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Cursor 和 GitHub Copilot，让你的编程 Agent 了解成熟的商业软件是怎样运作的。可用于管理后台、后台工具、ERP、CRM，以及其他登录后才能使用的界面。
+在项目目录中安装：
 
-| 1 · 查看 | 2 · 安装 | 3 · 试一个提示词 |
-|---|---|---|
-| [同样的界面，未使用与使用本技能](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3) | `npx skills add vietIT2002/enterprise-admin-ui`<br>Windows：`npx.cmd skills add vietIT2002/enterprise-admin-ui --copy` | `/enterprise-admin-ui 为 ERP 做订单列表页：筛选、批量操作、分页` |
+```bash
+npx skills add vietIT2002/enterprise-admin-ui
+```
 
-![同一提示词、同一数据生成的订单页，未使用与使用本技能：筛选与结果数、无结果的搜索、删除订单](docs/img/same-data-orders.png)
+Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui --copy`。[其他安装方式](#安装)
+
+然后试一个提示词：
+
+```text
+/enterprise-admin-ui 为 ERP 做订单列表页：筛选、批量操作、分页
+/enterprise-admin-ui Review app/orders/page.tsx
+/enterprise-admin-ui 把这个技能应用到整个应用，保留我们的品牌色
+```
+
+[查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
 
 ## 实测，而非自称
 
 - **盲评结果：** 在 12 个从未针对其调优的界面上（Claude Sonnet 5.5，技能 v0.5.8），不使用本技能时，页面完成了每个界面所需内容的 19%；使用后为 44%。提升超过一倍，但仍不到一个界面所需内容的一半，因此它构建的内容需要你审查。验收清单为独立编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
 - **一致性结果：** 在一个五页的测试应用中，技能 0.6.0 版本在 4/4 次运行中让所有页面的分页和筛选保持一致，而技能的早期版本为 0/4 次。当前技能的全部 8 次运行（其中 4 次在一个自带主题的变体上）中有 6 次筛选栏一致。测量于 2026-12-02，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。[详情与局限](docs/results.md#consistency-across-pages)
 - **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 26% 提高到 33%。请把它们写进提示词或项目文档。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
+
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+
+**目录：** [界面的变化](#你的界面会有什么变化) · [安装](#安装) · [使用](#使用) · [工作原理](#工作原理) · [与同类技能对比](#与同类技能对比) · [常见问题](#常见问题) · [参与贡献](#参与贡献)
 
 ## 你的界面会有什么变化
 
@@ -167,9 +181,11 @@ codex plugin marketplace add vietIT2002/enterprise-admin-ui
 /enterprise-admin-ui 为 ERP 做订单列表页：筛选、批量操作、分页
 /enterprise-admin-ui 做客户新建/编辑表单，带校验和“保存草稿”
 /enterprise-admin-ui Review app/orders/page.tsx
+/enterprise-admin-ui 把这个技能应用到整个应用，保留我们的品牌色
 ```
 
 - **构建界面：** 说明界面名称和它的数据。在有多个界面的项目中，技能会先根据你的回答或代码创建 `DESIGN.md`，之后的界面都遵循它。
+- **整个应用：** 让它把技能应用到整个应用，或重新设计整个应用。它把决策记录在 `DESIGN.md` 中，让每个界面改用同一个分页器、筛选栏和页头，并替换项目自身主题中的模板痕迹取值（深色侧边栏、渐变、卡片阴影），同时保留你的品牌色。回复会列出替换了哪些内容。
 - **审查：** 让它“review”或“audit”。它以 `path:line — rule — fix` 的形式列出问题并按级别分组（`data`、`states`、`a11y`、`layout`、`tells`），只有在你要求修复时才改代码。
 - **不必输入命令：** 在 Claude Code 中，技能在 20/20 个管理类界面提示词中自动加载；对全部 10 个落地页提示词，它都按预期没有加载（[测试方式](docs/results.md#triggering-on-its-own)）。其他 Agent 尚未测量。要确保加载，请写明技能名。
 
@@ -181,7 +197,7 @@ codex plugin marketplace add vietIT2002/enterprise-admin-ui
 
 **状态与保存。** 每个显示数据的列表和区块，都有带下一步操作的空状态、加载时的骨架屏，以及带“重试”的错误提示。表单在用户离开字段时逐项校验，保存失败时保留输入内容，并在未保存的更改即将丢失前给出提醒。
 
-**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 23 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，你也可以在 CI 中运行。详见[审计](docs/audit.md)。
+**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 23 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
 
 <details>
 <summary><b>包含内容</b></summary>
@@ -228,17 +244,18 @@ skills/enterprise-admin-ui/
 
 ## 与同类技能对比
 
-以下对比基于各技能截至 2026-11-04 的代码仓库。
+以下对比基于各技能截至 2026-12-09 的代码仓库。
 
 | 技能 | 侧重点 | 管理类界面工作流 |
 |---|---|---|
-| `anthropics/skills` · `frontend-design` | 独特的视觉风格，“审美冒险” | 不是它的目标 |
-| `nextlevelbuilder/ui-ux-pro-max` | 风格与产品类型目录 | 较少（仅有一行提到批量操作） |
-| `Leonxlnx/taste-skill` | 艺术指导、应用界面、一张“痕迹”表 | 部分覆盖 |
-| `pbakaus/impeccable` | 设计检测器（62 条规则），面向应用界面的“Operate”模式 | 部分覆盖（没有审计日志和分页） |
+| `anthropics/skills` · `frontend-design` | 独特而有意图的视觉设计 | 不是它的目标 |
+| `nextlevelbuilder/ui-ux-pro-max-skill` | 可检索的 UI/UX 设计数据，覆盖 23 种技术栈 | 较少（表单与状态规则，一行提到批量操作；没有分页、角色和审计日志） |
+| `Leonxlnx/taste-skill` | 公司官网，在浏览器中检查 | 不是它的目标 |
+| `pbakaus/impeccable` | 设计命令与检测器（62 条规则），面向应用界面的“Operate”模式 | 部分覆盖（状态、分页、按 locale 格式化；没有批量操作、审计日志和审批） |
+| `thienanblog/awesome-ai-agent-skills` · `office-web-ui-system` | 仪表盘、管理后台、CRM/ERP 和 CRUD 界面 | 部分覆盖（页面类型、筛选栏、表格、状态；没有角色、审计日志、审批和按 locale 格式化） |
 | **enterprise-admin-ui** | 刻意朴素的业务界面 | 列表、筛选、批量操作、带明细行的表单、权限、审计记录、审批、导入、按 locale 格式化、所有状态 |
 
-**在管理类界面上**（盲评，同样 12 个独立编写的需求，每个需求 1 个页面，Claude Sonnet 5.5），enterprise-admin-ui 通过了 44% 的验收清单项，ui-ux-pro-max 30%，impeccable 19%，frontend-design 18%，不使用技能 19%。这是本技能擅长的领域，且其他技能运行时没有使用它们的脚本。[方法与数据](docs/results.md#how-it-compares)
+**在管理类界面上**（盲评，同样 12 个独立编写的需求，每个需求 1 个页面，Claude Sonnet 5.5），enterprise-admin-ui 通过了 44% 的验收清单项，ui-ux-pro-max 30%，impeccable 19%，frontend-design 18%，不使用技能 19%。这是本技能擅长的领域，且其他技能运行时没有使用它们的脚本。office-web-ui-system 未参加那次测量。[方法与数据](docs/results.md#how-it-compares)
 
 这些技能可以配合使用：营销网站用侧重美感的技能，登录后的应用用本技能。
 
@@ -247,6 +264,8 @@ skills/enterprise-admin-ui/
 **它会和我的设计系统冲突吗？** 不会。来自组件库或内部套件的设计系统始终优先。项目自行定义的主题同样会保留，只有其中的模板痕迹取值例外，详见[适用范围](#适用范围与你的设计系统)。项目中的 `DESIGN.md` 记录了你的强调色、密度和状态用语，技能会首先读取它。
 
 **会消耗多少 token？** `SKILL.md` 共 257 行（约 24 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
+
+**它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。打开页面模板时，会从 CDN 加载 Tailwind。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
 
 **支持越南语和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有一套 vi-VN 配置：`1.250.000 ₫`、`dd/MM/yyyy HH:mm`、`Asia/Ho_Chi_Minh` 和忽略变音符号的搜索。
 

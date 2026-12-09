@@ -123,7 +123,7 @@ The skill asks your agent to run `audit-cli.mjs` before it hands a page back. He
 - **Your data.** Results go to the terminal, or to stdout with `--json`. Nothing is uploaded and no other file is written.
 - **Clicks.** Without `--checks`, the audit only reads the page. `--checks` types a search that matches nothing, reads the Export label without clicking it, and switches to print view. It clicks Delete only with `--disposable`, and then blocks every request that click sends with a method other than GET, HEAD or OPTIONS. Use `--disposable` only with mock data or a test copy.
 - **The sandbox.** Chrome's sandbox stays on. On Linux the audit turns it off only where it cannot start: as root, in a container or on CI. `--no-sandbox` turns it off by hand.
-- **The page templates.** `assets/templates/*.html` load Tailwind from `cdn.tailwindcss.com` when opened, so opening one contacts that CDN. They are prototypes to start from; your project's own build replaces the CDN.
+- **The page templates.** `assets/templates/*.html` are prototypes to start from. They link `templates.css` from their folder, which styles them without Internet access, and also load Tailwind from `cdn.tailwindcss.com`, so a copy opened elsewhere keeps its styles. Opening one online contacts that CDN. Your project's own build replaces both.
 
 ## What it measures
 
@@ -142,4 +142,6 @@ The skill asks your agent to run `audit-cli.mjs` before it hands a page back. He
 - hidden elements that a `flex` or `grid` class keeps visible;
 - sticky bars and headers that never stick, because their overflow wrapper grows with the content instead of scrolling;
 - form labels beside their field instead of above it, and email or phone fields without `type="email"` or `type="tel"`;
-- email addresses and phone numbers shown as plain text instead of `mailto:` and `tel:` links.
+- email addresses and phone numbers shown as plain text instead of `mailto:` and `tel:` links;
+- label–value tables, such as payslip lines, whose labels are `<td>` instead of `<th scope="row">`;
+- free slots in a calendar or booking grid that all read "Free" without their date or time.

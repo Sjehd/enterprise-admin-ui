@@ -28,7 +28,7 @@ Rồi thử một prompt:
 
 - **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 19% những gì mỗi màn hình cần khi không có skill, và 44% khi có skill (Claude Sonnet 5.5, skill v0.5.8). Tức là tăng hơn gấp đôi, nhưng vẫn chưa tới một nửa những gì một màn hình cần, nên bạn cần review những gì skill dựng. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
 - **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill phiên bản 0.6.0 giữ phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy; với một phiên bản trước đó của skill, kết quả là 0/4. Trong cả tám lượt chạy skill hiện tại (bốn lượt trong số đó trên một biến thể có theme riêng), thanh bộ lọc khớp nhau ở 6/8 lượt. Đo ngày 2026-12-02 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
-- **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc tài liệu của dự án. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
+- **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc vào mục Business rules của `DESIGN.md`, và skill sẽ áp dụng. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
 
@@ -191,25 +191,25 @@ Ví dụ:
 
 ## Cách skill hoạt động
 
-**Một bộ quyết định chung cho cả app.** Với dự án có nhiều màn hình, skill bắt đầu từ `DESIGN.md`: sản phẩm, vai trò, locale, tên trạng thái và màu nhấn. Khi một tác vụ liên quan đến hai màn hình trở lên, skill chọn một kiểu duy nhất cho từng thứ sau: bộ phân trang, thanh bộ lọc, header trang, badge trạng thái, định dạng ngày và hàng bảng. Skill dựng mỗi thứ một lần, rồi chuyển mọi màn hình sang dùng chung. Màn hình nào cần một mẫu khác sẽ có lý do được ghi lại trong `DESIGN.md`.
+**Một bộ quyết định chung cho cả app.** Với dự án có nhiều màn hình, skill bắt đầu từ `DESIGN.md`: sản phẩm, vai trò, locale, tên trạng thái, màu nhấn và các quy tắc nghiệp vụ mà màn hình phải tuân theo. Khi một tác vụ liên quan đến hai màn hình trở lên, skill chọn một kiểu duy nhất cho từng thứ sau: bộ phân trang, thanh bộ lọc, header trang, badge trạng thái, định dạng ngày và hàng bảng. Skill dựng mỗi thứ một lần, rồi chuyển mọi màn hình sang dùng chung. Màn hình nào cần một mẫu khác sẽ có lý do được ghi lại trong `DESIGN.md`.
 
 **Một công thức cho mỗi loại trang.** Danh sách, chi tiết bản ghi, form tạo/sửa, dashboard, cài đặt, wizard và nhập CSV, báo cáo và chứng từ in, lịch, bảng Kanban và cây, cùng với vai trò, phân quyền và phê duyệt. Mỗi công thức nêu màn hình gồm những gì, và theo thứ tự nào.
 
 **Trạng thái và lưu dữ liệu.** Mọi danh sách và mọi khu vực hiển thị dữ liệu đều có trạng thái trống kèm việc cần làm tiếp, khung chờ khi đang tải, và thông báo lỗi có nút Thử lại. Form kiểm tra từng ô khi người dùng rời khỏi ô đó, giữ dữ liệu đã nhập khi lưu bị lỗi, và cảnh báo trước khi thay đổi chưa lưu bị mất.
 
-**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 23 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
+**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 25 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
 
 <details>
 <summary><b>Bên trong có gì</b></summary>
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            257 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
-├─ references/         17 file, chỉ nạp khi tác vụ cần
-├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 23 quy tắc, điểm 0–100
+├─ SKILL.md            260 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
+├─ references/         18 file, chỉ nạp khi tác vụ cần
+├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 25 quy tắc, điểm 0–100
 ├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi, --consistency so sánh các trang
 └─ assets/
-   ├─ templates/           tùy chọn: trang danh sách, chi tiết và form dạng một file HTML
+   ├─ templates/           tùy chọn: trang danh sách, chi tiết và form; templates.css giữ style khi không có mạng
    ├─ tokens.css           token tương thích shadcn, sáng và tối, Tailwind v4 @theme
    └─ DESIGN.template.md   file ghi quyết định riêng của từng dự án (định dạng design.md của Google)
 ```
@@ -229,6 +229,7 @@ skills/enterprise-admin-ui/
 | `accessibility.md` | checklist WCAG 2.2 AA cho màn hình quản trị |
 | `anti-patterns.md` | 23 dấu hiệu "template AI", mỗi dấu hiệu kèm cách sửa và cách phát hiện |
 | `react-shadcn.md` | TanStack Table, react-hook-form + zod, trạng thái trên URL, shadcn Sidebar |
+| `component-libraries.md` | Ant Design, MUI Data Grid và Vue với Element Plus: các prop cho bảng, phân trang, form, trạng thái và hộp xác nhận |
 | `reports-print.md` | báo cáo (kỳ, so sánh, tổng, xuất file) và chứng từ in (hóa đơn, phiếu lương) |
 | `calendars.md` | lịch nghỉ phép, lịch ca, đặt lịch: ngày đầu tuần, thanh nhiều ngày, số người nghỉ, bàn phím |
 | `boards.md` | bảng Kanban: cột và giới hạn, chuyển thẻ không cần kéo thả, chi tiết ở bảng bên |
@@ -263,9 +264,9 @@ Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm 
 
 **Skill có xung đột với design system của bạn không?** Không. Design system từ thư viện hoặc bộ kit nội bộ luôn được ưu tiên. Theme do chính dự án định nghĩa cũng được giữ, trừ các giá trị mang dấu hiệu template, như phần [Phạm vi](#phạm-vi-và-design-system-của-bạn) đã mô tả. File `DESIGN.md` trong dự án ghi lại màu nhấn, mật độ và bộ từ vựng trạng thái của bạn, và skill đọc file này trước tiên.
 
-**Skill tốn bao nhiêu token?** `SKILL.md` dài 257 dòng (khoảng 24 KB, tầm 6k token). Các file tham khảo chỉ được nạp khi tác vụ cần, ví dụ `tables.md` khi làm bảng.
+**Skill tốn bao nhiêu token?** `SKILL.md` dài 260 dòng (khoảng 24 KB, tầm 6k token). Các file tham khảo chỉ được nạp khi tác vụ cần, ví dụ `tables.md` khi làm bảng.
 
-**Skill chạy gì trên máy tôi, và dữ liệu có bị gửi ra ngoài không?** Bản thân skill là các file Markdown mà agent đọc. Audit mà skill yêu cầu agent chạy sẽ mở Chrome hoặc Edge đã cài ở chế độ chạy ngầm với một profile tạm, không tự gửi gì tới bất kỳ địa chỉ nào, và in báo cáo ra terminal. Audit chỉ bấm Xóa khi có `--disposable`, dành cho dữ liệu giả. Khi mở một trong các template trang, trình duyệt tải Tailwind từ CDN. [Audit chạy những gì trên máy bạn](docs/audit.md#what-runs-on-your-machine)
+**Skill chạy gì trên máy tôi, và dữ liệu có bị gửi ra ngoài không?** Bản thân skill là các file Markdown mà agent đọc. Audit mà skill yêu cầu agent chạy sẽ mở Chrome hoặc Edge đã cài ở chế độ chạy ngầm với một profile tạm, không tự gửi gì tới bất kỳ địa chỉ nào, và in báo cáo ra terminal. Audit chỉ bấm Xóa khi có `--disposable`, dành cho dữ liệu giả. Các template trang tải Tailwind từ CDN khi có mạng; `templates.css` đặt cạnh chúng giữ style khi không có mạng. [Audit chạy những gì trên máy bạn](docs/audit.md#what-runs-on-your-machine)
 
 **Skill có hỗ trợ tiếng Việt và các locale khác không?** Có. Việc định dạng đi qua `Intl` với locale của dự án. `data-formatting.md` có sẵn bộ quy ước vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, `Asia/Ho_Chi_Minh` và tìm kiếm không phân biệt dấu.
 
@@ -277,7 +278,7 @@ Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm 
 
 Xem [CHANGELOG.md](CHANGELOG.md) để biết mỗi phiên bản thay đổi những gì.
 
-**Không dùng React thì có được không?** Được. Các quy tắc không phụ thuộc stack, còn ví dụ dùng React, Tailwind và shadcn/ui. HTML một file dùng Tailwind CDN cũng được hỗ trợ.
+**Không dùng React thì có được không?** Được. Các quy tắc không phụ thuộc stack, còn ví dụ dùng React, Tailwind và shadcn/ui. `component-libraries.md` hướng dẫn cho Ant Design, MUI và Vue với Element Plus, và HTML một file dùng Tailwind CDN cũng được hỗ trợ.
 
 ## Đóng góp
 

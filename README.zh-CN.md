@@ -28,7 +28,7 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 
 - **盲评结果：** 在 12 个从未针对其调优的界面上（Claude Sonnet 5.5，技能 v0.5.8），不使用本技能时，页面完成了每个界面所需内容的 19%；使用后为 44%。提升超过一倍，但仍不到一个界面所需内容的一半，因此它构建的内容需要你审查。验收清单为独立编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
 - **一致性结果：** 在一个五页的测试应用中，技能 0.6.0 版本在 4/4 次运行中让所有页面的分页和筛选保持一致，而技能的早期版本为 0/4 次。当前技能的全部 8 次运行（其中 4 次在一个自带主题的变体上）中有 6 次筛选栏一致。测量于 2026-12-02，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。[详情与局限](docs/results.md#consistency-across-pages)
-- **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 26% 提高到 33%。请把它们写进提示词或项目文档。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
+- **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 26% 提高到 33%。请把它们写进提示词，或写进 `DESIGN.md` 的 Business rules 部分，技能会照此应用。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
 
@@ -191,25 +191,25 @@ codex plugin marketplace add vietIT2002/enterprise-admin-ui
 
 ## 工作原理
 
-**整个应用共用一套决策。** 在有多个界面的项目中，技能从 `DESIGN.md` 开始：产品、角色、locale、状态名称和强调色。当任务涉及两个或更多界面时，它会选定唯一的分页器、筛选栏、页头、状态徽标、日期格式和表格行，各构建一次，再让每个界面都改用它们。需要不同模式的界面，会在 `DESIGN.md` 中写明理由。
+**整个应用共用一套决策。** 在有多个界面的项目中，技能从 `DESIGN.md` 开始：产品、角色、locale、状态名称、强调色，以及界面必须遵守的业务规则。当任务涉及两个或更多界面时，它会选定唯一的分页器、筛选栏、页头、状态徽标、日期格式和表格行，各构建一次，再让每个界面都改用它们。需要不同模式的界面，会在 `DESIGN.md` 中写明理由。
 
 **每种页面类型都有一套规范做法。** 列表、记录详情、新建/编辑表单、仪表盘、设置、向导和 CSV 导入、报表和可打印单据、日历、看板和树，以及角色、权限和审批。每套做法都说明页面包含哪些内容、按什么顺序排列。
 
 **状态与保存。** 每个显示数据的列表和区块，都有带下一步操作的空状态、加载时的骨架屏，以及带“重试”的错误提示。表单在用户离开字段时逐项校验，保存失败时保留输入内容，并在未保存的更改即将丢失前给出提醒。
 
-**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 23 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
+**用审计检查结果。** 本技能附带一个无依赖的浏览器审计。`audit.js` 有 25 条规则，测量浏览器能检查的内容，例如字号、对比度、对齐、行高和模板痕迹，并为每个页面打 0 到 100 分。技能会让 Agent 在交还页面之前运行它，在 CI 中可以用 GitHub Action 运行。详见[审计](docs/audit.md)，其中也说明了它在你的机器上运行什么。
 
 <details>
 <summary><b>包含内容</b></summary>
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            257 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
-├─ references/         17 个文件，仅在任务需要时加载
-├─ scripts/audit.js    无依赖的浏览器审计脚本，23 条规则，评分 0–100
+├─ SKILL.md            260 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
+├─ references/         18 个文件，仅在任务需要时加载
+├─ scripts/audit.js    无依赖的浏览器审计脚本，25 条规则，评分 0–100
 ├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为，--consistency 比较多个页面
 └─ assets/
-   ├─ templates/           可选：单文件的列表、详情和表单页面
+   ├─ templates/           可选：列表、详情和表单页面；templates.css 让它们离线也有样式
    ├─ tokens.css           兼容 shadcn 的 token，含亮色和暗色，Tailwind v4 @theme
    └─ DESIGN.template.md   项目级决策文件（Google design.md 格式）
 ```
@@ -229,6 +229,7 @@ skills/enterprise-admin-ui/
 | `accessibility.md` | 面向管理后台界面的 WCAG 2.2 AA 检查清单 |
 | `anti-patterns.md` | 23 个“AI 模板”痕迹，每个都附带修复方法和检测方式 |
 | `react-shadcn.md` | TanStack Table、react-hook-form + zod、URL 状态、shadcn Sidebar |
+| `component-libraries.md` | Ant Design、MUI Data Grid 以及使用 Element Plus 的 Vue：表格、分页、表单、状态和确认对话框对应的属性 |
 | `reports-print.md` | 报表（期间、对比、合计、导出）与可打印单据（发票、工资单） |
 | `calendars.md` | 请假、排班与预约日历：周起始日、跨天条、在岗人数、键盘网格 |
 | `boards.md` | 看板：列与上限、无需拖拽即可移动卡片、侧边详情面板 |
@@ -263,9 +264,9 @@ skills/enterprise-admin-ui/
 
 **它会和我的设计系统冲突吗？** 不会。来自组件库或内部套件的设计系统始终优先。项目自行定义的主题同样会保留，只有其中的模板痕迹取值例外，详见[适用范围](#适用范围与你的设计系统)。项目中的 `DESIGN.md` 记录了你的强调色、密度和状态用语，技能会首先读取它。
 
-**会消耗多少 token？** `SKILL.md` 共 257 行（约 24 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
+**会消耗多少 token？** `SKILL.md` 共 260 行（约 24 KB，大约 6k token）。参考文档只在任务需要时加载，例如做表格时才加载 `tables.md`。
 
-**它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。打开页面模板时，会从 CDN 加载 Tailwind。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
+**它会在我的机器上运行什么？数据会离开我的机器吗？** 技能本身是供 Agent 阅读的 Markdown。它让 Agent 运行的审计会以无头模式启动你已安装的 Chrome 或 Edge，使用一次性的临时配置文件，自身不向任何地址发送数据，并把报告打印在终端里。只有加上 `--disposable`（用于模拟数据）时，它才会点击“删除”。页面模板在联网时从 CDN 加载 Tailwind；旁边的 `templates.css` 让它们离线也有样式。[它在你的机器上运行什么](docs/audit.md#what-runs-on-your-machine)
 
 **支持越南语和其他语言与地区吗？** 支持。格式化统一通过 `Intl` 并使用项目的 locale。`data-formatting.md` 中有一套 vi-VN 配置：`1.250.000 ₫`、`dd/MM/yyyy HH:mm`、`Asia/Ho_Chi_Minh` 和忽略变音符号的搜索。
 
@@ -277,7 +278,7 @@ skills/enterprise-admin-ui/
 
 每个版本的变化详见 [CHANGELOG.md](CHANGELOG.md)。
 
-**不用 React 也能用吗？** 可以。规则本身与技术栈无关，示例使用的是 React、Tailwind 和 shadcn/ui。使用 Tailwind CDN 的单文件 HTML 同样适用。
+**不用 React 也能用吗？** 可以。规则本身与技术栈无关，示例使用的是 React、Tailwind 和 shadcn/ui。`component-libraries.md` 介绍了 Ant Design、MUI 以及使用 Element Plus 的 Vue，使用 Tailwind CDN 的单文件 HTML 同样适用。
 
 ## 参与贡献
 

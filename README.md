@@ -26,11 +26,11 @@ Then try a prompt:
 
 ## Measured, not claimed
 
-- **Blind result:** 19% → 44% of what each screen needed, without and with the skill, on 12 screens it was never tuned for (Claude Sonnet 5.5, skill v0.5.8). That is more than double, but still less than half of what a screen needs, so review what it builds. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
-- **Consistency result:** on a five-page test app, version 0.6.0 of the skill kept pagination and filters the same on every page in 4 of 4 runs; an earlier version of the skill did in 0 of 4. Over all eight runs of the current skill, four of them on a variant with its own theme, the filter bar matched in 6 of 8. Measured on 2026-12-02 with one model, one test app and its variant, and a grader the project built. [Details and limits](docs/results.md#consistency-across-pages)
-- **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 26% to 33%. Put them in your prompt or in the Business rules section of `DESIGN.md`, and the skill applies them. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
+- **Blind result:** 27% → 60% of what each screen needed, without and with the skill, on 12 screens it was never tuned for (Claude Sonnet 5.5, skill v0.7.0, three pages per screen; 57–63% across the three page sets). That is more than double, but about 40% of what a screen needs is still missing, so review what it builds. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
+- **Consistency result:** on a five-page test app, version 0.7.0 of the skill kept pagination and the filter bar the same on every page in 8 of 8 runs, four of them on a variant with its own theme; an earlier version of the skill did in 0 of 4. All six shared patterns, the page header included, matched in 7 of 8. Measured on 2026-12-09 with one model, one test app and its variant, and a grader the project built. [Details and limits](docs/results.md#consistency-across-pages)
+- **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 33% to 46%. When the prompt states them, the skill applies them: six stated rules on two screens appeared on 3 of 3 pages each. Put them in your prompt or in the Business rules section of `DESIGN.md`. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.7.0](https://img.shields.io/badge/version-0.7.0-blue)
 
 **Contents:** [What changes](#what-changes-in-your-screens) · [Install](#install) · [Use it](#use-it) · [How it works](#how-it-works) · [How it compares](#how-it-compares) · [FAQ](#faq) · [Contributing](#contributing)
 
@@ -256,7 +256,7 @@ Based on each skill's repository as of 2026-12-09.
 | `thienanblog/awesome-ai-agent-skills` · `office-web-ui-system` | Dashboards, admin, CRM/ERP and CRUD screens | Partial (page types, filter bar, tables, states; no roles, audit log, approvals or locale formatting) |
 | **enterprise-admin-ui** | Deliberately unflashy business screens | Lists, filters, bulk actions, line-item forms, permissions, audit history, approvals, import, locale formatting, all states |
 
-**On management screens** (blind, the same 12 independently written briefs, one page each, Claude Sonnet 5.5), enterprise-admin-ui passed 44% of the acceptance checklist, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% and no skill 19%. These screens are this skill's home ground, and the other skills ran without their scripts. office-web-ui-system was not part of that run. [Method and data](docs/results.md#how-it-compares)
+**On management screens** (blind, the same 12 independently written briefs, one page each, Claude Sonnet 5.5), enterprise-admin-ui v0.5.8 passed 44% of the acceptance checklist, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% and no skill 19%. These screens are this skill's home ground, and the other skills ran without their scripts. office-web-ui-system was not part of that run. [Method and data](docs/results.md#how-it-compares)
 
 The skills work together. Use an aesthetics skill for the marketing site and this one for the app behind the login.
 

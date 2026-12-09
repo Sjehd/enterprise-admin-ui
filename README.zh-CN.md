@@ -26,11 +26,11 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 
 ## 实测，而非自称
 
-- **盲评结果：** 在 12 个从未针对其调优的界面上（Claude Sonnet 5.5，技能 v0.5.8），不使用本技能时，页面完成了每个界面所需内容的 19%；使用后为 44%。提升超过一倍，但仍不到一个界面所需内容的一半，因此它构建的内容需要你审查。验收清单为独立编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
-- **一致性结果：** 在一个五页的测试应用中，技能 0.6.0 版本在 4/4 次运行中让所有页面的分页和筛选保持一致，而技能的早期版本为 0/4 次。当前技能的全部 8 次运行（其中 4 次在一个自带主题的变体上）中有 6 次筛选栏一致。测量于 2026-12-02，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。[详情与局限](docs/results.md#consistency-across-pages)
-- **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 26% 提高到 33%。请把它们写进提示词，或写进 `DESIGN.md` 的 Business rules 部分，技能会照此应用。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
+- **盲评结果：** 在 12 个从未针对其调优的界面上（Claude Sonnet 5.5，技能 v0.7.0，每个界面 3 个页面；三组页面分别为 57%–63%），不使用本技能时，页面完成了每个界面所需内容的 27%；使用后为 60%。提升超过一倍，但一个界面所需内容仍有约 40% 缺失，因此它构建的内容需要你审查。验收清单为独立编写，页面经盲评。[测量方法](docs/results.md#two-kinds-of-numbers)
+- **一致性结果：** 在一个五页的测试应用中，技能 0.7.0 版本在 8/8 次运行中（其中 4 次在一个自带主题的变体上）让所有页面的分页和筛选栏保持一致，而技能的早期版本为 0/4 次。包括页面标题区在内的全部 6 种共享模式在 7/8 次运行中一致。测量于 2026-12-09，使用一个模型、一个测试应用及其变体，以及项目自己构建的评分器。[详情与局限](docs/results.md#consistency-across-pages)
+- **局限：** 本技能不了解你的业务。在同样 12 个界面上，提示词没有说明的规则（例如工资单上的法定扣款）从 33% 提高到 46%。提示词写明的规则，技能会照此应用：两个界面上写明的 6 条规则，在 3/3 个页面上都得到体现。请把它们写进提示词，或写进 `DESIGN.md` 的 Business rules 部分。[它能帮上什么，帮不上什么](docs/results.md#where-it-helps-and-where-it-cannot)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![许可证：MIT](https://img.shields.io/badge/license-MIT-blue) ![版本 0.7.0](https://img.shields.io/badge/version-0.7.0-blue)
 
 **目录：** [界面的变化](#你的界面会有什么变化) · [安装](#安装) · [使用](#使用) · [工作原理](#工作原理) · [与同类技能对比](#与同类技能对比) · [常见问题](#常见问题) · [参与贡献](#参与贡献)
 
@@ -256,7 +256,7 @@ skills/enterprise-admin-ui/
 | `thienanblog/awesome-ai-agent-skills` · `office-web-ui-system` | 仪表盘、管理后台、CRM/ERP 和 CRUD 界面 | 部分覆盖（页面类型、筛选栏、表格、状态；没有角色、审计日志、审批和按 locale 格式化） |
 | **enterprise-admin-ui** | 刻意朴素的业务界面 | 列表、筛选、批量操作、带明细行的表单、权限、审计记录、审批、导入、按 locale 格式化、所有状态 |
 
-**在管理类界面上**（盲评，同样 12 个独立编写的需求，每个需求 1 个页面，Claude Sonnet 5.5），enterprise-admin-ui 通过了 44% 的验收清单项，ui-ux-pro-max 30%，impeccable 19%，frontend-design 18%，不使用技能 19%。这是本技能擅长的领域，且其他技能运行时没有使用它们的脚本。office-web-ui-system 未参加那次测量。[方法与数据](docs/results.md#how-it-compares)
+**在管理类界面上**（盲评，同样 12 个独立编写的需求，每个需求 1 个页面，Claude Sonnet 5.5），enterprise-admin-ui v0.5.8 通过了 44% 的验收清单项，ui-ux-pro-max 30%，impeccable 19%，frontend-design 18%，不使用技能 19%。这是本技能擅长的领域，且其他技能运行时没有使用它们的脚本。office-web-ui-system 未参加那次测量。[方法与数据](docs/results.md#how-it-compares)
 
 这些技能可以配合使用：营销网站用侧重美感的技能，登录后的应用用本技能。
 

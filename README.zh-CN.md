@@ -4,7 +4,7 @@
 
 **第一天就能用的管理后台界面。** enterprise-admin-ui 是一个 Agent Skill，适用于 Claude Code、Codex、Cursor 和 GitHub Copilot，让你的编程 Agent 了解成熟的商业软件是怎样运作的。可用于管理后台、后台工具、ERP、CRM，以及其他登录后才能使用的界面。
 
-[![同一提示词、同一数据生成的同一订单页。未使用本技能：表格上方的 KPI 卡片、全大写的列标题。使用本技能：带数量的状态标签页、带合计金额的结果数、首字母大写的列标题、行选择和导出按钮](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)
+[![同一提示词、同一数据生成的同一订单页。未使用本技能：表格上方的 KPI 卡片、全大写的列标题。使用本技能：带数量的状态标签页、带合计金额的结果数、首字母大写的列标题、行选择和导出按钮](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
 
 在项目目录中安装：
 
@@ -22,7 +22,7 @@ Windows PowerShell 中运行 `npx.cmd skills add vietIT2002/enterprise-admin-ui 
 /enterprise-admin-ui 把这个技能应用到整个应用，保留我们的品牌色
 ```
 
-[查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
+[查看每个界面未使用与使用本技能的对比](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)。上面这个订单页的更多时刻：[没有结果的搜索](docs/img/same-data-orders-2-no-results.png)和[删除订单](docs/img/same-data-orders-3-delete.png)。
 
 ## 实测，而非自称
 

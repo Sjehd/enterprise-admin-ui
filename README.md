@@ -4,7 +4,7 @@
 
 **Admin screens that work on day one.** enterprise-admin-ui is an Agent Skill for Claude Code, Codex, Cursor and GitHub Copilot that teaches your coding agent how mature business software behaves. Use it for admin panels, back-office tools, ERP, CRM and other screens behind a login.
 
-[![The same orders page from the same prompt and the same data. Without the skill: KPI cards above the table and ALL-CAPS column headers. With the skill: status tabs with counts, the result count with its total, sentence-case headers, row selection and Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)
+[![The same orders page from the same prompt and the same data. Without the skill: KPI cards above the table and ALL-CAPS column headers. With the skill: status tabs with counts, the result count with its total, sentence-case headers, row selection and Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
 
 Install it from your project folder:
 
@@ -22,7 +22,7 @@ Then try a prompt:
 /enterprise-admin-ui Apply this skill to the whole app and keep our brand colour
 ```
 
-[See every screen without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3). More moments from the orders page above: [a search with no results](docs/img/same-data-orders-2-no-results.png) and [deleting an order](docs/img/same-data-orders-3-delete.png).
+[See every screen without and with the skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). More moments from the orders page above: [a search with no results](docs/img/same-data-orders-2-no-results.png) and [deleting an order](docs/img/same-data-orders-3-delete.png).
 
 ## Measured, not claimed
 

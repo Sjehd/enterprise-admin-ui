@@ -38,3 +38,17 @@ jobs:
       # and the numbers the READMEs, manifests and CHANGELOG state.
       - name: Test
         run: npm run test:ci
+
+  action:
+    name: GitHub Action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # action.yml as a project uses it, with the runner's own Chrome: a clean fixture must pass.
+      - name: Audit a clean page with the action
+        uses: ./
+        with:
+          targets: tests/fixtures/list-clean.html
+          type: list

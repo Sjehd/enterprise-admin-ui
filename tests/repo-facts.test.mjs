@@ -178,6 +178,21 @@ test('plugin manifests agree on name and version', () => {
   for (const name of [agentPlugin.name, claudePlugin.name, claudeMarket.plugins[0].name, codexMarket.plugins[0].name]) assert.equal(name, 'enterprise-admin-ui');
 });
 
+// audit.js reports its VERSION in every result, so a result says which rule set ran. It names the release that ships
+// those rules: the latest release, or the next one while [Unreleased] describes an audit.js change not yet released.
+test('audit.js VERSION names the release that ships its rules', () => {
+  const version = globalThis.enterpriseAdminAudit.version;
+  if (version === facts.version) return;
+  const order = (v) => v.split('.').map(Number);
+  const [a, b] = [order(version), order(facts.version)];
+  const later = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  assert.ok(later > 0, `audit.js VERSION ${version} is older than the latest release ${facts.version}`);
+  const changelog = read('CHANGELOG.md');
+  const start = changelog.indexOf('## [Unreleased]');
+  const unreleased = changelog.slice(start, changelog.indexOf('\n## [', start + 1));
+  assert.match(unreleased, /audit\.js/, `audit.js VERSION ${version} is ahead of the latest release ${facts.version}, so [Unreleased] must describe the audit.js change`);
+});
+
 test('CHANGELOG: every release has a link to its tag', () => {
   const text = read('CHANGELOG.md');
   for (const version of all(text, /^## \[(\d+\.\d+\.\d+)\]/gm)) {

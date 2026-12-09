@@ -4,8 +4,9 @@
  * Runs scripts/audit.js on pages in an installed headless Chrome, Edge or Chromium. No dependencies; Node 22 or later.
  *
  *   node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable]
-                     [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value>] [--expect-text <text>]
-                     [--json] [--strict] [--browser <path>]
+                     [--require <checks>] [--not-applicable <checks>]]
+                     [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
+                     [--json] [--strict] [--browser <path>] [--no-sandbox]
  *
  * --states also opens ?state=empty, error and loading; --checks also searches, exports and prints the way a person
  * would, to check the behaviour SKILL.md asks for. Neither needs special markup in the page. --checks clicks Delete
@@ -16,15 +17,17 @@
  * load, network idle for 500 ms (at most 15 s), and the benchmark's settle (no DOM change for 800 ms, loading skeletons
  * gone, fonts loaded, animations finished, scrolled to the top; at most 8 s) before the audit runs. Dialogs are
  * dismissed, and a page that stops responding is reported instead of waited for. The browser is driven over the
- * DevTools protocol on a pipe, with a throwaway profile; on Linux it runs without the sandbox, as Playwright does.
+ * DevTools protocol on a pipe, with a throwaway profile. Chrome's sandbox stays on, except on Linux as root, in a
+ * container or on CI, where it cannot start, and with --no-sandbox.
  *
  * Each check ends with a status: pass, fail, not_verified (no matching control, or Delete not clicked without
  * --disposable: an absent control is never a pass), not_applicable (declared with --not-applicable; the check is not
  * run) or error. --require makes a check that finds no control fail, and one that is not_verified exit 1.
  *
- * --cookie <name=value> sets a cookie before each page, state and check tab opens (http(s) targets; for test sessions
- * only, as command lines are visible to other local processes). With --cookie or --expect-text (the page must show that
- * text), a page that redirects away from the requested path, or lacks the text, is a setup failure: exit 2, not graded.
+ * --cookie <name=value> sets a cookie before each page, state and check tab opens (http(s) targets). Command lines are
+ * visible to other local processes, so --cookie-file <path> and --cookie-env <name> read the cookies from a file or an
+ * environment variable instead. With a cookie or --expect-text (the page must show that text), a page that redirects
+ * away from the requested path, or lacks the text, is a setup failure: exit 2, not graded.
  *
  * Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check with status
  * fail, or a required check that is not_verified; 2 a usage error, or a page, state or check that could not run.
@@ -64,7 +67,25 @@ function checkList(values, flag) {
   return [...new Set(names)];
 }
 
-export function parseCli(argv) {
+// A cookie is name=value: a name that does not start with "=" or a space, then "=", then the value (which may hold "=").
+const COOKIE = /^[^=\s][^=]*=/;
+
+// The cookies in a --cookie-file or --cookie-env value: name=value entries, one per line or separated by ";"; in a file
+// a line starting with # is a comment. A message names where the entry came from but never repeats a value.
+function cookiesIn(text, where) {
+  const cookies = text
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*#/.test(line))
+    .flatMap((line) => line.split(';'))
+    .map((c) => c.trim())
+    .filter(Boolean);
+  if (!cookies.length) throw new UsageError(`${where} holds no cookie.`);
+  if (cookies.some((c) => !COOKIE.test(c))) throw new UsageError(`${where} holds an entry that is not name=value.`);
+  return cookies;
+}
+
+// env and readFile are parameters so the tests can give their own.
+export function parseCli(argv, { env = process.env, readFile = (path) => readFileSync(path, 'utf8') } = {}) {
   let parsed;
   try {
     parsed = parseArgs({
@@ -82,8 +103,11 @@ export function parseCli(argv) {
         'not-applicable': { type: 'string', multiple: true },
         disposable: { type: 'boolean' },
         cookie: { type: 'string', multiple: true },
+        'cookie-file': { type: 'string', multiple: true },
+        'cookie-env': { type: 'string', multiple: true },
         'expect-text': { type: 'string', multiple: true },
         timeout: { type: 'string' },
+        'no-sandbox': { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -106,9 +130,23 @@ export function parseCli(argv) {
     expectText: values['expect-text'] ?? [],
     timeout: values.timeout === undefined ? DEFAULT_PAGE_TIMEOUT_S : Number(values.timeout),
     browser: values.browser ?? null,
+    noSandbox: Boolean(values['no-sandbox']),
     help: Boolean(values.help),
   };
   if (opts.help) return opts;
+  for (const path of values['cookie-file'] ?? []) {
+    let text;
+    try {
+      text = readFile(path);
+    } catch (err) {
+      throw new UsageError(`--cookie-file: cannot read ${path} (${err.code || err.message}).`);
+    }
+    opts.cookies.push(...cookiesIn(text, `--cookie-file ${path}`));
+  }
+  for (const name of values['cookie-env'] ?? []) {
+    if (!env[name]) throw new UsageError(`--cookie-env: the environment variable ${name} is not set.`);
+    opts.cookies.push(...cookiesIn(env[name], `--cookie-env ${name}`));
+  }
   if (!(opts.timeout > 0) || (values.timeout !== undefined && !values.timeout.trim())) throw new UsageError(TIMEOUT_USAGE);
   if (opts.pageType !== null && !PAGE_TYPES.includes(opts.pageType)) {
     throw new UsageError(`Unknown --type "${opts.pageType}". Use one of: ${PAGE_TYPES.join(', ')}.`);
@@ -118,11 +156,11 @@ export function parseCli(argv) {
     if (list.length && !opts.checks) throw new UsageError(`${flag} needs --checks.`);
   }
   for (const cookie of opts.cookies) {
-    if (!/^[^=\s][^=]*=/.test(cookie)) throw new UsageError('--cookie takes name=value, such as --cookie sid=abc123.');
+    if (!COOKIE.test(cookie)) throw new UsageError('--cookie takes name=value, such as --cookie sid=abc123.');
   }
   if (opts.expectText.some((text) => !text)) throw new UsageError('--expect-text takes the text the page must show.');
   if (opts.cookies.length && !opts.targets.every((t) => /^https?:\/\//i.test(t))) {
-    throw new UsageError('--cookie needs http(s) URLs: a cookie cannot be set for a file.');
+    throw new UsageError('A cookie (--cookie, --cookie-file, --cookie-env) needs http(s) URLs: a cookie cannot be set for a file.');
   }
   const both = opts.require.filter((c) => opts.notApplicable.includes(c));
   if (both.length) throw new UsageError(`A check cannot be in both --require and --not-applicable: ${both.join(', ')}.`);
@@ -547,11 +585,21 @@ const DISABLED_FEATURES = [
   'msEdgeUpdateLaunchServicesPreferredVersion',
 ];
 
+// Why Chrome's sandbox cannot start here, or null when it can. Only on Linux: as root Chrome refuses to start
+// sandboxed, most containers lack the namespaces it needs, and CI runners such as GitHub's Ubuntu 24.04 block them
+// with AppArmor. On a personal machine the sandbox stays on.
+export function sandboxBlocked({ platform = process.platform, uid = process.getuid?.(), env = process.env, exists = existsSync } = {}) {
+  if (platform !== 'linux') return null;
+  if (uid === 0) return 'root';
+  if (env.container || exists('/.dockerenv') || exists('/run/.containerenv')) return 'container';
+  if (/^(?:1|true)$/i.test(env.CI || '')) return 'CI';
+  return null;
+}
+
 // Launch flags: headless over a pipe, with the switches Playwright 1.64.1 launches Chromium with, so pages render as
 // they do in the benchmark and a fresh profile does no background work (default apps, model downloads, component
-// extensions). On Linux also --no-sandbox, as Playwright does: containers, root (Docker agents) and Ubuntu 24.04 CI
-// cannot start Chrome's sandbox.
-export function browserArgs({ platform = process.platform } = {}) {
+// extensions). --no-sandbox only when sandbox is false: see sandboxBlocked and the --no-sandbox flag.
+export function browserArgs({ platform = process.platform, sandbox = true } = {}) {
   const args = [
     '--headless=new',
     '--remote-debugging-pipe',
@@ -590,7 +638,7 @@ export function browserArgs({ platform = process.platform } = {}) {
     '--disable-infobars',
     '--disable-sync',
   ];
-  if (platform === 'linux') args.push('--no-sandbox');
+  if (!sandbox) args.push('--no-sandbox');
   return args;
 }
 
@@ -609,11 +657,11 @@ async function within(promise, ms) {
 // A DevTools-protocol connection to a browser started with --remote-debugging-pipe: JSON messages separated by
 // NUL bytes, written to the browser's fd 3 and read from its fd 4.
 class Browser {
-  static async launch(executable) {
+  static async launch(executable, { sandbox = true } = {}) {
     const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
     let child;
     try {
-      child = spawn(executable, [...browserArgs(), `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+      child = spawn(executable, [...browserArgs({ sandbox }), `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
     } catch (err) {
       rmSync(profile, { recursive: true, force: true });
       throw new Error(`Browser could not start (${err.code || err.message}): ${executable}`);
@@ -628,7 +676,8 @@ class Browser {
       const reason = browser.exitCode ?? (err.timeout ? 'no answer in 15 s' : err.message);
       const tail = browser.stderr.trim().split(/\r?\n/).slice(-5).join('\n');
       await browser.close();
-      throw new Error(`Browser could not start (${reason}): ${tail || executable}`);
+      const hint = sandbox && /sandbox/i.test(tail) ? '\nChrome could not start its sandbox here. If this is a container or a CI runner, pass --no-sandbox.' : '';
+      throw new Error(`Browser could not start (${reason}): ${tail || executable}${hint}`);
     }
   }
 
@@ -1242,7 +1291,7 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
 // With states, each page that was audited is also opened with ?state=empty, error and loading; with checks, it gets the
 // behaviour checks. Each page, state and check tab gets at most timeoutS; one that takes longer may have hung the
 // browser, so it is stopped and a new one started.
-export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S }) {
+export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, sandbox = sandboxBlocked() === null }) {
   const pages = targets.map((target) => {
     try {
       return { target, url: toUrl(target), error: null, loadingPlaceholders: 0, result: null, states: null, checks: null };
@@ -1253,9 +1302,9 @@ export async function auditTargets(targets, { pageType = null, browser: executab
   const todo = pages.filter((p) => !p.error);
   if (!todo.length) return pages;
   const auditSource = readFileSync(AUDIT_JS, 'utf8');
-  let browser = await Browser.launch(executable);
+  let browser = await Browser.launch(executable, { sandbox });
   const limited = async (work) => {
-    if (!browser) browser = await Browser.launch(executable);
+    if (!browser) browser = await Browser.launch(executable, { sandbox });
     const running = work(browser);
     running.catch(() => {}); // it settles after the race once its browser is stopped
     let timer;
@@ -1314,7 +1363,7 @@ export async function auditTargets(targets, { pageType = null, browser: executab
 
 // ------------------------------------------------------------------ command line
 
-const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value>] [--expect-text <text>] [--json] [--strict] [--browser <path>]
+const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--json] [--strict] [--browser <path>] [--no-sandbox]
 
 Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge or Chromium at 1440×900.
 
@@ -1343,12 +1392,20 @@ Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge 
                      it, "? confirm" means Delete was not checked. Every run loads each page and runs its scripts
   --cookie <name=value>
                      set this cookie before each page, state and check tab opens (repeatable; http(s) URLs only).
-                     For test sessions only: command lines are visible to other local processes
+                     Command lines are visible to other local processes: use a test session, or one of the next two
+  --cookie-file <path>
+                     the same, with the cookies read from a file: name=value, one per line or separated by ";";
+                     lines starting with # are comments (repeatable)
+  --cookie-env <name>
+                     the same, with the cookies read from this environment variable, such as a CI secret:
+                     name=value, several separated by ";" (repeatable)
   --expect-text <text>
-                     the page must show this text once loaded (repeatable). With --cookie or --expect-text, a
+                     the page must show this text once loaded (repeatable). With a cookie or --expect-text, a
                      page that redirects (to a login page) or lacks the text is a setup failure, exit 2, not graded
   --timeout <s>      give up on a page (or a state) after this many seconds and restart the browser; default ${DEFAULT_PAGE_TIMEOUT_S}
   --browser <path>   the browser to use; default CHROME_PATH, then an installed Chrome, Chromium or Edge
+  --no-sandbox       start the browser without Chrome's sandbox. On Linux it is already off as root, in a container
+                     or when CI is set, where the sandbox cannot start; everywhere else it stays on
 
 Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check that failed, or a
 required check that is not verified; 2 a usage error, or a page, state or check that could not run.`;
@@ -1387,7 +1444,7 @@ export async function main(argv = process.argv.slice(2)) {
   process.once('SIGTERM', onSignal);
   let pages;
   try {
-    pages = await auditTargets(opts.targets, { pageType: opts.pageType, browser: executable, states: opts.states, checks: opts.checks, require: opts.require, notApplicable: opts.notApplicable, disposable: opts.disposable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout });
+    pages = await auditTargets(opts.targets, { pageType: opts.pageType, browser: executable, states: opts.states, checks: opts.checks, require: opts.require, notApplicable: opts.notApplicable, disposable: opts.disposable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout, sandbox: !opts.noSandbox && sandboxBlocked() === null });
   } catch (err) {
     process.stderr.write(err.message + '\n');
     return 2;

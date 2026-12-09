@@ -16,6 +16,7 @@ import {
   symlinkSync,
   unlinkSync,
   utimesSync,
+  writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
@@ -749,6 +750,20 @@ test('signed-in: the admin cookie and the right text audit the page', async () =
   const [page] = JSON.parse(r.stdout);
   assert.equal(page.error, null, r.output);
   assert.ok(page.result);
+});
+
+test('signed-in: --cookie-env and --cookie-file sign in with the cookie off the command line', async () => {
+  const cookie = await sessionCookie('lan');
+  const env = await run([`${app.url}/orders`, '--cookie-env', 'EAUI_TEST_SESSION', '--expect-text', 'Signed in as Lan · Admin', '--json'], { env: { EAUI_TEST_SESSION: cookie } });
+  assert.equal(JSON.parse(env.stdout)[0].error, null, env.output);
+  const dir = mkdtempSync(join(tmpdir(), 'eaui-cookie-'));
+  try {
+    writeFileSync(join(dir, 'session.txt'), `# test session\n${cookie}\n`);
+    const file = await run([`${app.url}/orders`, '--cookie-file', join(dir, 'session.txt'), '--expect-text', 'Signed in as Lan · Admin', '--json']);
+    assert.equal(JSON.parse(file.stdout)[0].error, null, file.output);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('Setup: the viewer is not the admin text', async () => {

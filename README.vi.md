@@ -207,7 +207,7 @@ skills/enterprise-admin-ui/
 ├─ SKILL.md            257 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
 ├─ references/         17 file, chỉ nạp khi tác vụ cần
 ├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 23 quy tắc, điểm 0–100
-├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi
+├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi, --consistency so sánh các trang
 └─ assets/
    ├─ templates/           tùy chọn: trang danh sách, chi tiết và form dạng một file HTML
    ├─ tokens.css           token tương thích shadcn, sáng và tối, Tailwind v4 @theme

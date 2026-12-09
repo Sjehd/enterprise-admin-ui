@@ -34,6 +34,7 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/audit-fixtures.test.mjs` | `audit.js` in Chromium at 1440×900 on every page in `tests/fixtures/` |
 | `tests/audit-cli-unit.test.mjs` | The CLI's argument parsing, browser lookup, file URLs and exit codes |
 | `tests/audit-cli.test.mjs` | `scripts/audit-cli.mjs` run as a command on the fixtures and on pages served locally: redirects, HTTP errors, refused connections, skeletons, pages that never settle, `--states` and `--timeout`. On Linux and macOS also Ctrl+C and misbehaving browsers, with `tests/helpers/fake-browser.mjs` |
+| `tests/audit-cli-consistency.test.mjs` | `--consistency`: how it reads each pattern, how it compares pages and what it prints, and the four pages in `tests/fixtures/consistency/` run as a command |
 | `tests/adapters.test.mjs` | `adapters/` is what `tools/build-adapters.mjs` builds from `SKILL.md` |
 | `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, and `audit.js` reports the right version |
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |

@@ -207,7 +207,7 @@ skills/enterprise-admin-ui/
 ├─ SKILL.md            257 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
 ├─ references/         17 files, loaded only when the task needs them
 ├─ scripts/audit.js    dependency-free browser audit, 23 rules, score 0–100
-├─ scripts/audit-cli.mjs  runs the audit from a terminal in headless Chrome or Edge, no dependencies; --states and --checks test the states and behaviour
+├─ scripts/audit-cli.mjs  runs the audit from a terminal in headless Chrome or Edge, no dependencies; --states and --checks test the states and behaviour, --consistency compares pages
 └─ assets/
    ├─ templates/           optional single-file list, detail and form pages
    ├─ tokens.css           shadcn-compatible tokens, light and dark, Tailwind v4 @theme

@@ -207,7 +207,7 @@ skills/enterprise-admin-ui/
 ├─ SKILL.md            257 行：工作流程、页面规范做法、状态、保存、表格、基础规范、审查模式
 ├─ references/         17 个文件，仅在任务需要时加载
 ├─ scripts/audit.js    无依赖的浏览器审计脚本，23 条规则，评分 0–100
-├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为
+├─ scripts/audit-cli.mjs  在终端中用无头 Chrome 或 Edge 运行审计，无需依赖；--states 和 --checks 检查状态与行为，--consistency 比较多个页面
 └─ assets/
    ├─ templates/           可选：单文件的列表、详情和表单页面
    ├─ tokens.css           兼容 shadcn 的 token，含亮色和暗色，Tailwind v4 @theme

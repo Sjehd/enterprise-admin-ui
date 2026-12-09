@@ -39,9 +39,9 @@ test('PAGE_TYPES lists the 11 page types in order', () => {
 });
 
 test('parseCli: targets and flags', () => {
-  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', json: false, strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, browser: null, noSandbox: false, help: false });
+  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', json: false, strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, browser: null, noSandbox: false, consistency: false, help: false });
   const all = parseCli(['--json', '--strict', '--states', '--checks', '--disposable', '--timeout', '120', '--browser', '/x/chrome', '--no-sandbox', 'a', 'b']);
-  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, json: true, strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, browser: '/x/chrome', noSandbox: true, help: false });
+  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, json: true, strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, browser: '/x/chrome', noSandbox: true, consistency: false, help: false });
 });
 
 test('parseCli: --require and --not-applicable take check names', () => {

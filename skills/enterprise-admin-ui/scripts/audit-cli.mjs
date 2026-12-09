@@ -7,6 +7,12 @@
                      [--require <checks>] [--not-applicable <checks>]]
                      [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
                      [--json] [--strict] [--browser <path>] [--no-sandbox]
+ *   node audit-cli.mjs --consistency <url | file.html> <url | file.html>...
+                     [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>]
+                     [--json] [--browser <path>] [--no-sandbox]
+ *
+ * --consistency audits nothing: it reads how each page does its pagination, filter bar and page header, and names the
+ * pages that differ from the pattern most of them share (exit 1), or says that no pattern is shared by most pages.
  *
  * --states also opens ?state=empty, error and loading; --checks also searches, exports and prints the way a person
  * would, to check the behaviour SKILL.md asks for. Neither needs special markup in the page. --checks clicks Delete
@@ -108,6 +114,7 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
         'expect-text': { type: 'string', multiple: true },
         timeout: { type: 'string' },
         'no-sandbox': { type: 'boolean' },
+        consistency: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
     });
@@ -131,6 +138,7 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
     timeout: values.timeout === undefined ? DEFAULT_PAGE_TIMEOUT_S : Number(values.timeout),
     browser: values.browser ?? null,
     noSandbox: Boolean(values['no-sandbox']),
+    consistency: Boolean(values.consistency),
     help: Boolean(values.help),
   };
   if (opts.help) return opts;
@@ -148,6 +156,20 @@ export function parseCli(argv, { env = process.env, readFile = (path) => readFil
     opts.cookies.push(...cookiesIn(env[name], `--cookie-env ${name}`));
   }
   if (!(opts.timeout > 0) || (values.timeout !== undefined && !values.timeout.trim())) throw new UsageError(TIMEOUT_USAGE);
+  if (opts.consistency) {
+    const audits = [
+      ['--type', values.type !== undefined],
+      ['--states', opts.states],
+      ['--checks', opts.checks],
+      ['--require', values.require !== undefined],
+      ['--not-applicable', values['not-applicable'] !== undefined],
+      ['--disposable', opts.disposable],
+      ['--strict', opts.strict],
+    ];
+    const flag = audits.find(([, given]) => given);
+    if (flag) throw new UsageError(`--consistency compares the pages' patterns and audits nothing, so it takes no ${flag[0]}. Audit each page in a run of its own.`);
+    if (opts.targets.length < 2) throw new UsageError('--consistency compares pages: give two or more URLs or HTML files.');
+  }
   if (opts.pageType !== null && !PAGE_TYPES.includes(opts.pageType)) {
     throw new UsageError(`Unknown --type "${opts.pageType}". Use one of: ${PAGE_TYPES.join(', ')}.`);
   }
@@ -498,6 +520,230 @@ export function formatText(pages, pageType = null) {
       return lines.join('\n');
     })
     .join('\n\n');
+}
+
+// ------------------------------------------------------------------ consistency across pages (--consistency)
+
+// The shared patterns --consistency compares, in report order, with their names in the report.
+export const CONSISTENCY_PATTERNS = Object.freeze(['pagination', 'filterBar', 'pageHeader']);
+const PATTERN_NAMES = Object.freeze({ pagination: 'Pagination', filterBar: 'Filter bar', pageHeader: 'Page header' });
+
+// A pattern whose reading failed in the page: { error }. It is never counted as consistent.
+const unreadable = (s) => Boolean(s) && typeof s === 'object' && typeof s.error === 'string';
+
+// Whether two pages' signatures of one pattern agree, as the project's consistency grader judges them. Pagination: the
+// same kinds of control (range, page size, page numbers, Previous/Next, Load more) on the same side of the table. Filter
+// bar: the search box on the same side, the same kind of status filter (tabs and chips are one kind: the markup differs,
+// the design does not) and the same place for other filters (inline or a panel); a part one page does not have is not
+// compared, since a list with one status needs no status filter. Page header: the same heading level and size, a
+// breadcrumb on both or neither, and the primary action in the same place when both have one.
+export function agreeSignatures(pattern, a, b) {
+  if (pattern === 'pagination') return a.position === b.position && a.kinds.join(',') === b.kinds.join(',');
+  if (pattern === 'filterBar') {
+    const kind = (key, value) => (key === 'status' && value === 'tabs' ? 'chips' : value);
+    return ['search', 'status', 'others'].every((key) => a[key] === 'none' || b[key] === 'none' || kind(key, a[key]) === kind(key, b[key]));
+  }
+  if (pattern === 'pageHeader') {
+    return a.tag === b.tag && a.fontSize === b.fontSize && a.breadcrumb === b.breadcrumb && (a.action === 'none' || b.action === 'none' || a.action === b.action);
+  }
+  throw new Error(`Unknown pattern ${pattern}`);
+}
+
+// The largest groups of items that all agree with each other (maximum cliques: Bron–Kerbosch with a pivot, so pages
+// that all agree take one pass, not 2^n). A part one page lacks agrees with anything, so agreement is not transitive and
+// one page can sit in two groups.
+function largestGroups(items, agree) {
+  const ok = items.map((a, i) => items.map((b, j) => i !== j && agree(a, b)));
+  let size = 0;
+  let groups = [];
+  const grow = (group, candidates, excluded) => {
+    if (!candidates.length && !excluded.length) {
+      if (group.length > size) [size, groups] = [group.length, []];
+      if (group.length === size) groups.push(group);
+      return;
+    }
+    // The pivot agrees with the most candidates; a group that misses all of them would not be maximal.
+    let pivot = -1;
+    let most = -1;
+    for (const u of [...candidates, ...excluded]) {
+      const n = candidates.filter((v) => ok[u][v]).length;
+      if (n > most) [pivot, most] = [u, n];
+    }
+    let left = candidates;
+    let done = excluded;
+    for (const v of candidates.filter((c) => !ok[pivot][c])) {
+      grow([...group, v], left.filter((c) => ok[v][c]), done.filter((c) => ok[v][c]));
+      left = left.filter((c) => c !== v);
+      done = [...done, v];
+    }
+  };
+  grow([], items.map((_, i) => i), []);
+  return groups.map((group) => group.map((i) => items[i]));
+}
+
+// pages: [{ target, error, signatures: { pagination, filterBar, pageHeader } | null }]. For each pattern, by target:
+// shared, the pages that share the pattern most pages share; differs, the pages that differ from it; absent, the pages
+// without the pattern (not compared, since a settings page has no pager); unreadable, the pages where reading it failed.
+// status: same (every page that has it agrees), differs (one group of more than half the pages agrees, the rest differ),
+// split (no group of more than half: differs lists every page that disagrees with another), not_compared (fewer than
+// two pages have it), unreadable (reading failed on a page; never consistent, whatever the others show).
+export function comparePatterns(pages) {
+  const read = pages.filter((p) => !p.error && p.signatures);
+  const patterns = {};
+  for (const pattern of CONSISTENCY_PATTERNS) {
+    const sig = (p) => p.signatures[pattern];
+    const compared = read.filter((p) => sig(p) != null && !unreadable(sig(p)));
+    const result = {
+      status: 'not_compared',
+      shared: [],
+      differs: [],
+      absent: read.filter((p) => sig(p) == null).map((p) => p.target),
+      unreadable: read.filter((p) => unreadable(sig(p))).map((p) => p.target),
+    };
+    if (compared.length >= 2) {
+      const agree = (a, b) => agreeSignatures(pattern, sig(a), sig(b));
+      const groups = largestGroups(compared, agree);
+      const group = groups[0];
+      if (group.length === compared.length) {
+        result.status = 'same';
+        result.shared = compared.map((p) => p.target);
+      } else if (groups.length === 1 && group.length * 2 > compared.length) {
+        result.status = 'differs';
+        result.shared = compared.filter((p) => group.includes(p)).map((p) => p.target);
+        result.differs = compared.filter((p) => !group.includes(p)).map((p) => p.target);
+      } else {
+        result.status = 'split';
+        result.differs = compared.filter((p) => compared.some((o) => o !== p && !agree(p, o))).map((p) => p.target);
+      }
+    }
+    if (result.unreadable.length) result.status = 'unreadable';
+    patterns[pattern] = result;
+  }
+  return patterns;
+}
+
+const PAGER_PARTS = [
+  ['range-text', 'range'],
+  ['page-size-select', 'size'],
+  ['numbered', 'page numbers'],
+  ['prev-next', 'prev/next'],
+  ['load-more', 'load more'],
+];
+const ACTION_PLACES = { 'header-right': 'action right', 'header-left': 'action left', 'below-title': 'action below title' };
+
+// A signature in a few words: "range, size, prev/next", "search left, status tabs", "h1 20px, breadcrumb, action right".
+export function describeSignature(pattern, s) {
+  if (s == null) return 'none';
+  if (unreadable(s)) return 'unreadable';
+  let parts;
+  if (pattern === 'pagination') {
+    parts = PAGER_PARTS.filter(([kind]) => s.kinds.includes(kind)).map(([, name]) => name);
+    if (s.position === 'above') parts.push('above the table');
+  } else if (pattern === 'filterBar') {
+    parts = [s.search !== 'none' && `search ${s.search}`, s.status !== 'none' && `status ${s.status}`, s.others === 'inline' ? 'inline filters' : s.others === 'panel' ? 'filter panel' : null];
+  } else {
+    parts = [`${s.tag} ${s.fontSize}px`, s.breadcrumb && 'breadcrumb', ACTION_PLACES[s.action]];
+  }
+  return parts.filter(Boolean).join(', ') || 'none';
+}
+
+// A short name for each target: the file or the last part of the URL path, without .html; the whole target when two
+// would read the same.
+export function pageLabels(targets) {
+  const short = targets.map((target) => {
+    let name = '';
+    try {
+      if (/^(?:https?|file):/i.test(target)) {
+        const u = new URL(target);
+        name = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '') || u.host;
+      } else {
+        name = target.split(/[\\/]/).filter(Boolean).pop() || '';
+      }
+    } catch {
+      name = '';
+    }
+    return name.replace(/\.html?$/i, '') || target;
+  });
+  return short.map((name, i) => (short.indexOf(name) === short.lastIndexOf(name) ? name : targets[i]));
+}
+
+// The targets that differ from the others in any pattern, in the order given.
+const differing = (report) => report.pages.map((p) => p.target).filter((t) => Object.values(report.patterns).some((r) => r.differs.includes(t)));
+
+// 2 when a page or a pattern could not be read; 1 when pages differ; else 0.
+export function consistencyExitCode(report) {
+  if (report.pages.some((p) => p.error) || Object.values(report.patterns).some((r) => r.unreadable.length)) return 2;
+  return Object.values(report.patterns).some((r) => r.status === 'differs' || r.status === 'split') ? 1 : 0;
+}
+
+const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+// A table with a row per page and a column per pattern, a line per pattern, then how many pages differ.
+export function formatConsistency(report) {
+  const { pages, patterns } = report;
+  const labels = pageLabels(pages.map((p) => p.target));
+  const label = new Map(pages.map((p, i) => [p.target, labels[i]]));
+  const mark = (pattern, target) => {
+    const r = patterns[pattern];
+    if (r.unreadable.includes(target)) return '?';
+    if (!r.differs.includes(target)) return '';
+    return r.status === 'split' ? '≠' : '✗';
+  };
+  const cells = pages.map((p) => [
+    label.get(p.target),
+    ...CONSISTENCY_PATTERNS.map((pattern) => (p.error ? 'could not read' : describeSignature(pattern, p.signatures[pattern]))),
+  ]);
+  const head = ['Page', ...CONSISTENCY_PATTERNS.map((pattern) => PATTERN_NAMES[pattern])];
+  const widths = head.map((h, col) => Math.max(h.length, ...cells.map((row) => row[col].length)));
+  const line = (row, marks) =>
+    row
+      .map((cell, col) => (col === 0 ? cell.padEnd(widths[col]) : `${cell.padEnd(widths[col])} ${(marks[col - 1] || '').padEnd(1)}`))
+      .join('   ')
+      .trimEnd();
+  const lines = [
+    `Consistency of ${pages.length} pages: pagination, filter bar and page header`,
+    '',
+    line(head, []),
+    ...pages.map((p, i) => line(cells[i], CONSISTENCY_PATTERNS.map((pattern) => mark(pattern, p.target)))),
+    '',
+  ];
+  for (const p of pages) {
+    if (p.error) lines.push(`✗ ${label.get(p.target)}: could not read: ${p.error}`);
+    else if (p.loadingPlaceholders > 0) lines.push(`! ${label.get(p.target)}: still loading after 8 s (${p.loadingPlaceholders} loading placeholder(s)), so its patterns were read from a loading state.`);
+  }
+  for (const pattern of CONSISTENCY_PATTERNS) {
+    const r = patterns[pattern];
+    const name = PATTERN_NAMES[pattern];
+    const names = (targets) => listOf(targets.map((t) => label.get(t)));
+    if (r.unreadable.length) {
+      const errors = r.unreadable.map((t) => `${label.get(t)}: ${pages.find((p) => p.target === t).signatures[pattern].error}`);
+      lines.push(`? ${name}: could not be read on ${errors.join('; ')}`);
+    } else if (r.status === 'same') {
+      lines.push(`✓ ${name}: the same on ${r.shared.length} pages${r.absent.length ? ` (none on ${names(r.absent)})` : ''}`);
+    } else if (r.status === 'differs') {
+      const shared = describeSignature(pattern, pages.find((p) => p.target === r.shared[0]).signatures[pattern]);
+      lines.push(`✗ ${name}: ${names(r.differs)} ${r.differs.length === 1 ? 'differs' : 'differ'} from the pattern ${r.shared.length} of ${r.shared.length + r.differs.length} pages share (${shared})`);
+    } else if (r.status === 'split') {
+      lines.push(`≠ ${name}: no pattern most pages share; ${names(r.differs)} disagree. Choose one (DESIGN.md › Shared patterns) and move every page to it`);
+    } else {
+      lines.push(`– ${name}: on fewer than two pages, not compared`);
+    }
+  }
+  const differ = differing(report);
+  const shown = new Set(pages.flatMap((p) => CONSISTENCY_PATTERNS.map((pattern) => mark(pattern, p.target))));
+  const none = pages.some((p) => !p.error && CONSISTENCY_PATTERNS.some((pattern) => p.signatures[pattern] == null));
+  const legend = [
+    shown.has('✗') && '✗ differs from the pattern most pages share',
+    shown.has('≠') && '≠ no pattern most pages share',
+    shown.has('?') && '? could not be read',
+    none && 'none: not on the page, not compared',
+  ].filter(Boolean);
+  let verdict;
+  if (differ.length) verdict = `${differ.length} of ${pages.length} pages ${differ.length === 1 ? 'differs' : 'differ'}.`;
+  else if (consistencyExitCode(report) === 2) verdict = 'No page differs in what could be read, but a page or pattern could not be read.';
+  else verdict = 'No page differs.';
+  lines.push('', [verdict, legend.join(' · ')].filter(Boolean).join(' '));
+  return lines.join('\n');
 }
 
 // ------------------------------------------------------------------ the browser
@@ -1016,6 +1262,386 @@ function printInPage() {
   };
 }
 
+// Runs in the page: the --consistency signatures of the pagination, the filter bar and the page header, read as the
+// project's consistency grader (tests/agent-eval/consistency/grade.mjs) reads them, so equivalent markup reads the same:
+// icon-only Previous/Next found by name, chips as buttons or links, tabs, range text anywhere near the table, English
+// and Vietnamese labels. The results are the visible table, role="table" or role="grid" with the most data rows; a page
+// without one has no pagination or filter bar (null). Sidebars, top bars and menus are skipped. A pattern the page does
+// not have is null; one whose reading threw is { error }. search: the CSS selector for a search box.
+function patternsInPage(SEARCH) {
+  const all = (root, sel) => Array.from(root.querySelectorAll(sel));
+  const rectOf = (el) => el.getBoundingClientRect();
+  const vis = (el) => {
+    const r = rectOf(el);
+    if (!r.width && !r.height) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none';
+  };
+  const text = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  const main = document.querySelector('main, [role="main"]') || document.body;
+  // Chrome (sidebar, navigation, menus) never holds the page's content, so a layout wrapper around <main> is not chrome;
+  // a sidebar at the left edge whose only h1 is its brand or logo still is.
+  const CHROME = 'aside, nav, [role="navigation"], [class*="sidebar" i], [class*="menu" i], [class*="topbar" i]';
+  const chromeCache = new Map();
+  const isChromeEl = (c) => {
+    if (!chromeCache.has(c)) {
+      const brandOnly = (h) => {
+        const b = h.closest('[class*="brand" i], [class*="logo" i]');
+        return !!b && c.contains(b);
+      };
+      const heads = all(c, 'h1');
+      const brandH1 = heads.length > 0 && c.matches('aside, nav') && rectOf(c).left <= 8 && heads.every(brandOnly);
+      chromeCache.set(c, c.matches(CHROME) && !c.contains(main) && !c.querySelector('main, [role="main"], table, [role="table"], [role="grid"], [role="row"]') && (!heads.length || brandH1));
+    }
+    return chromeCache.get(c);
+  };
+  const inChrome = (el) => {
+    for (let e = el; e && e !== document.documentElement; e = e.parentElement) if (isChromeEl(e)) return true;
+    return false;
+  };
+  const accName = (el) => {
+    const direct = el.getAttribute('aria-label');
+    if (direct && direct.trim()) return direct.trim();
+    const by = el.getAttribute('aria-labelledby');
+    if (by) {
+      const t = by.split(/\s+/).map((id) => (document.getElementById(id) || {}).textContent || '').join(' ').trim();
+      if (t) return t.replace(/\s+/g, ' ');
+    }
+    const t = text(el);
+    if (t) return t;
+    const title = el.getAttribute('title');
+    if (title && title.trim()) return title.trim();
+    const inner = el.querySelector('[aria-label], img[alt], svg title, [title]');
+    if (inner) return (inner.getAttribute('aria-label') || inner.getAttribute('alt') || inner.getAttribute('title') || inner.textContent || '').trim();
+    return '';
+  };
+  const stripMarks = (s) => s.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').trim();
+  // Search boxes: the audit's selector, plus a visible text input whose label reads as search ("Search", "Tìm kiếm").
+  const SEARCH_LABEL = /search|tìm kiếm|tìm/i;
+  const labelText = (el) => {
+    const names = Array.from(el.labels || []).map(text);
+    const by = el.getAttribute('aria-labelledby');
+    if (by) names.push(...by.split(/\s+/).map((id) => text(document.getElementById(id) || document.createElement('i'))));
+    return names.join(' ');
+  };
+  const searchBoxes = () =>
+    all(document, 'input, [role="searchbox"]').filter((b) => (b.matches(SEARCH) || (b.tagName === 'INPUT' && /^(?:text|)$/i.test(b.getAttribute('type') || '') && SEARCH_LABEL.test(labelText(b)))) && vis(b) && !b.closest('aside'));
+  const CELL = 'td, [role="cell"], [role="gridcell"]';
+  const cellsOf = (row) => {
+    const c = all(row, CELL);
+    return c.length ? c : [row];
+  };
+
+  // The results: the visible table or grid with the most data rows (a row spanning the table, such as "No orders
+  // yet", is not a data row).
+  const isData = (r) => {
+    if (!vis(r)) return false;
+    const cells = all(r, 'td, th, [role="cell"], [role="gridcell"]');
+    return !(cells.length === 1 && (Number(cells[0].getAttribute('colspan')) > 1 || cells[0].classList.contains('empty')));
+  };
+  const tableRows = (t) =>
+    (t.tagName === 'TABLE' ? all(t, 'tbody tr').filter((r) => !r.closest('thead')) : all(t, '[role="row"]').filter((r) => !r.querySelector('[role="columnheader"]'))).filter(isData);
+  let table = null;
+  let dataRows = [];
+  for (const t of all(document, 'table, [role="table"], [role="grid"]').filter(vis)) {
+    const rows = tableRows(t);
+    if (!table || rows.length > dataRows.length) {
+      table = t;
+      dataRows = rows;
+    }
+  }
+  const rowSet = new Set(dataRows);
+  const inRow = (el) => {
+    for (let e = el; e && e !== document.body; e = e.parentElement) if (rowSet.has(e)) return true;
+    return false;
+  };
+  const inTable = (el) => inRow(el) || !!(table && table.contains(el) && !el.closest('tfoot'));
+  // The list's own search: the visible box nearest the table's top edge (a global search in the top bar is further away).
+  const listSearchBox = (ok) => {
+    let box = null;
+    let best = Infinity;
+    const top = table ? rectOf(table).top : 0;
+    for (const b of searchBoxes()) {
+      if (!ok(b)) continue;
+      const r = rectOf(b);
+      const d = Math.abs(r.top + r.height / 2 - top);
+      if (d < best) {
+        best = d;
+        box = b;
+      }
+    }
+    return box;
+  };
+
+  const out = {};
+  const guard = (name, fn) => {
+    try {
+      out[name] = fn();
+    } catch (e) {
+      out[name] = { error: String((e && e.message) || e) };
+    }
+  };
+
+  // The table's container: the nearest section, article, form, region, card or panel around it.
+  let container = null;
+  if (table) {
+    container = table.parentElement;
+    for (let el = table.parentElement; el && el !== document.body && el !== main; el = el.parentElement) {
+      if (el.matches('section, article, form, [role="region"], [class*="card" i], [class*="panel" i]')) {
+        container = el;
+        break;
+      }
+    }
+  }
+
+  // ---- pagination: { kinds, position }, kinds from range-text, page-size-select, numbered, prev-next, load-more
+  const RANGE = /\d[\d.,]*\s*(?:[–—-]|to|đến)\s*\d[\d.,]*\s*(?:of|trên|của|\/|trong tổng số|trong)\s*\d/i;
+  const PREV = /^(?:prev(?:ious)?(?: page)?|back|trước|trang trước|trước đó|lùi)$/i;
+  const NEXT = /^(?:next(?: page)?|sau|trang sau|tiếp|tiếp theo|kế tiếp)$/i;
+  const MORE = /^(?:load more|show more|view more|see more|more results|xem thêm|tải thêm|hiển thị thêm|thêm nữa)\b/i;
+  const PAGE_SIZE_OPT = /^\s*\d{1,3}\s*(?:\/\s*(?:page|trang)|per page|rows|dòng|mục|items?|bản ghi)?\s*$/i;
+  const PAGE_SIZE_NAME = /(per page|page size|rows per|items per|mỗi trang|số dòng|số bản ghi|số mục|hiển thị)/i;
+  const isPageSize = (s) => {
+    const opts = all(s, 'option').map((o) => text(o));
+    const name = (s.labels && s.labels.length ? text(s.labels[0]) : '') + ' ' + (s.getAttribute('aria-label') || '') + ' ' + (s.getAttribute('title') || '');
+    return (opts.length >= 2 && opts.every((o) => PAGE_SIZE_OPT.test(o))) || PAGE_SIZE_NAME.test(name);
+  };
+  const stepName = (c) => {
+    const name = stripMarks(accName(c));
+    const raw = accName(c).trim();
+    return PREV.test(name) || NEXT.test(name) || /^[‹«<←❮◀]$/.test(raw) || /^[›»>→❯▶]$/.test(raw);
+  };
+  // keep narrows what a scope offers (only what follows the table, when the scope is <main>).
+  const detectPagination = (scope, keep = () => true) => {
+    const kinds = new Set();
+    const els = [];
+    const ctrls = all(scope, 'button, a, [role="button"], [role="link"], [role="tab"]').filter((c) => !c.closest('thead, tbody') && !inRow(c) && vis(c) && keep(c));
+    const digits = ctrls.filter((c) => /^\d{1,4}$/.test(text(c)) || /^(?:page|trang)\s*\d+$/i.test(c.getAttribute('aria-label') || ''));
+    const stepped = ctrls.filter(stepName);
+    // A single page number is a numbered pager when it is the current page or sits beside Previous or Next (in a
+    // <ul><li><a> pager the current mark is on the li, and Previous and Next are in sibling li elements).
+    const ACTIVE_CLASS = /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i;
+    const isCurrent = (d) => [d, d.closest('li')].some((e) => e && (e.getAttribute('aria-current') === 'page' || (e.tagName === 'LI' && ACTIVE_CLASS.test(e.getAttribute('class') || ''))));
+    const sameRow = (p, d) => p.parentElement === d.parentElement || (p.parentElement && d.parentElement && p.parentElement.tagName === 'LI' && d.parentElement.tagName === 'LI' && p.parentElement.parentElement === d.parentElement.parentElement);
+    const lone = digits.length === 1 && (isCurrent(digits[0]) || stepped.some((p) => sameRow(p, digits[0])));
+    if (digits.length >= 2 || lone) {
+      kinds.add('numbered');
+      els.push(...digits);
+    }
+    for (const c of ctrls) {
+      if (stepName(c)) {
+        kinds.add('prev-next');
+        els.push(c);
+      } else if (MORE.test(stripMarks(accName(c)))) {
+        kinds.add('load-more');
+        els.push(c);
+      }
+    }
+    for (const s of all(scope, 'select')) {
+      if (inTable(s) || !vis(s) || !keep(s)) continue;
+      if (isPageSize(s)) {
+        kinds.add('page-size-select');
+        els.push(s);
+      }
+    }
+    const holders = all(scope, '*').filter((e) => !inTable(e) && !e.closest('thead, tbody') && keep(e) && RANGE.test(text(e)) && !all(e, '*').some((k) => RANGE.test(text(k))));
+    if (holders.length) {
+      kinds.add('range-text');
+      els.push(holders[0]);
+    }
+    return { kinds, els };
+  };
+  guard('pagination', () => {
+    if (!table || !container) return null;
+    let found = detectPagination(container);
+    if (!found.kinds.size && container.parentElement && container.parentElement !== main && container.parentElement !== document.body) {
+      found = detectPagination(container.parentElement);
+    }
+    // A pager beside the table's block, inside <main>: what follows the table in document order. Sidebars and top bars
+    // are skipped; a <nav class="pagination"> under the table is chrome by name but sits in the table's column.
+    const tcol = rectOf(table);
+    const overlapsColumn = (e) => {
+      const r = rectOf(e);
+      return r.right > tcol.left && r.left < tcol.right;
+    };
+    if (!found.kinds.size) {
+      found = detectPagination(main, (e) => !(inChrome(e) && !overlapsColumn(e)) && !table.contains(e) && !!(table.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }
+    if (!found.kinds.size) return null;
+    const tableMid = tcol.top + tcol.height / 2;
+    const ys = found.els.map((e) => {
+      const r = rectOf(e);
+      return r.top + r.height / 2;
+    });
+    const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+    return { kinds: [...found.kinds].sort(), position: mean >= tableMid ? 'below' : 'above' };
+  });
+
+  // Status badges in the rows, label → colour, so a filter whose options are the statuses reads as the status filter.
+  const readBadges = () => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    const parseColour = (c) => {
+      if (!c) return null;
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = '#123456';
+      ctx.fillStyle = c;
+      if (ctx.fillStyle === '#123456') return null;
+      ctx.fillRect(0, 0, 1, 1);
+      if (!ctx.getImageData(0, 0, 1, 1).data[3]) return null;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+    };
+    const cands = new Set();
+    for (const r of dataRows) for (const cell of cellsOf(r)) for (const e of all(cell, '*')) cands.add(e);
+    for (const e of all(main, '[class*="badge" i]')) if (!e.closest('thead')) cands.add(e);
+    const map = {};
+    for (const e of cands) {
+      if (e.matches('button, a, input, select, textarea, svg, svg *, [role="button"]') || e.closest('button, a, [role="button"]')) continue;
+      if (!vis(e)) continue;
+      const label = stripMarks(text(e));
+      if (!label || label.length > 32) continue;
+      if (all(e, '*').some((k) => text(k) === text(e) && parseColour(getComputedStyle(k).backgroundColor))) continue; // the inner-most
+      const cs = getComputedStyle(e);
+      const colour = parseColour(cs.backgroundColor);
+      if (!colour) continue;
+      const r = rectOf(e);
+      if (r.width > 220 || r.height > 56) continue;
+      const radius = parseFloat(cs.borderTopLeftRadius) || 0;
+      if (label.length <= 2 && radius >= Math.min(r.width, r.height) * 0.4) continue; // an initials avatar
+      if (!(label in map)) map[label] = colour;
+    }
+    return map;
+  };
+
+  // ---- filter bar: { search: none | left | right, status: none | tabs | chips | select, others: none | inline | panel }
+  guard('filterBar', () => {
+    if (!table) return null;
+    const tr = rectOf(table);
+    // The list's search sits above the table, in its column; a global search in the app header or chrome is not it.
+    const box = listSearchBox((b) => {
+      if (inChrome(b) || b.closest('[role="banner"]')) return false;
+      const hd = b.closest('header');
+      if (hd && !main.contains(hd)) return false;
+      const r = rectOf(b);
+      return r.top <= tr.top + 4 && r.right > tr.left && r.left < tr.right;
+    });
+    let search = 'none';
+    if (box) {
+      const r = rectOf(box);
+      search = r.left + r.width / 2 < tr.left + tr.width / 2 ? 'left' : 'right';
+    }
+    const free = (el) => !inChrome(el) && !inTable(el) && !el.closest('table, [role="grid"], [role="table"]') && vis(el);
+    // Chips and tabs sit in the content column, just above the results.
+    const nearTable = (el) => {
+      const r = rectOf(el);
+      return r.bottom <= tr.top + 4 && tr.top - r.top <= 400 && r.left >= tr.left - 48;
+    };
+    const FILTER_WORD = /^(?:more )?(?:filters?|bộ lọc|lọc|lọc nâng cao|advanced filters?)$/i;
+    const panelButton = all(document, 'button, [role="button"]').some((b) => {
+      if (!free(b)) return false;
+      const name = stripMarks(accName(b)).replace(/\s*[(\[]?\d+[)\]]?\s*$/, '').trim();
+      return FILTER_WORD.test(name) || (/filter|lọc/i.test(name) && b.hasAttribute('aria-expanded') && name.length <= 24 && !/^(?:xóa|clear|reset|đặt lại|bỏ)/i.test(name));
+    });
+    // Each control that filters the list: a tab list, a group of chips, or a select (a page-size select is not one).
+    const norm = (t) => stripMarks(t).toLowerCase().replace(/\s*[(\[]?\d+[)\]]?\s*$/, '').trim();
+    let badgeTexts = new Set();
+    try {
+      badgeTexts = new Set(Object.keys(readBadges()).map(norm));
+    } catch {
+      badgeTexts = new Set();
+    }
+    const nameOf = (el) => {
+      const parts = [el.getAttribute('aria-label') || '', el.getAttribute('title') || ''];
+      if (el.labels && el.labels.length) parts.push(text(el.labels[0]));
+      for (const id of (el.getAttribute('aria-labelledby') || '').split(/\s+/)) {
+        const l = id && document.getElementById(id);
+        if (l) parts.push(text(l));
+      }
+      const fs = el.closest('fieldset');
+      if (fs && fs.querySelector('legend')) parts.push(text(fs.querySelector('legend')));
+      const prev = el.previousElementSibling; // a short heading or label just before the control
+      if (prev && !prev.matches('input, select, button, table') && text(prev).length <= 30) parts.push(text(prev));
+      return parts.join(' ');
+    };
+    const STATUS_WORD = /trạng thái|tình trạng|status/i;
+    const controls = [];
+    const seen = new Set();
+    for (const l of all(document, '[role="tablist"]')) {
+      const tabs = all(l, '[role="tab"]');
+      if (free(l) && nearTable(l) && tabs.length >= 2) {
+        seen.add(l);
+        controls.push({ kind: 'tabs', el: l, texts: tabs.map((k) => text(k)) });
+      }
+    }
+    const parents = new Set();
+    for (const c of all(document, 'button, a, [role="tab"], [role="radio"]')) if (free(c) && c.parentElement) parents.add(c.parentElement);
+    for (const p of parents) {
+      if (seen.has(p) || inChrome(p) || !nearTable(p)) continue;
+      const kids = Array.from(p.children).filter((k) => k.matches('button, a, [role="tab"], [role="radio"], label') && vis(k));
+      if (kids.length < 2) continue;
+      if (kids.some((k) => /^\d{1,4}$/.test(text(k)))) continue;
+      if (kids.some(stepName)) continue;
+      const stateful = kids.filter((k) => k.hasAttribute('aria-pressed') || k.hasAttribute('aria-selected') || k.getAttribute('role') === 'tab' || k.getAttribute('role') === 'radio').length;
+      const active = kids.filter((k) => (k.getAttribute('aria-current') !== null && k.getAttribute('aria-current') !== 'false') || /(^|[\s_-])(active|selected|current|is-active)([\s_-]|$)/i.test(k.getAttribute('class') || '')).length;
+      if (stateful >= 2 || (kids.length >= 3 && active >= 1)) {
+        const tabLike = kids.filter((k) => k.getAttribute('role') === 'tab').length * 2 > kids.length;
+        controls.push({ kind: tabLike ? 'tabs' : 'chips', el: p, texts: kids.map((k) => text(k)) });
+      }
+    }
+    for (const s of all(document, 'select, [role="combobox"]')) {
+      if (!free(s) || (s.tagName === 'SELECT' && isPageSize(s)) || rectOf(s).bottom > tr.top + 4) continue;
+      const opts = s.tagName === 'SELECT' ? all(s, 'option').map((o) => text(o)) : [];
+      controls.push({ kind: 'select', el: s, texts: opts, first: opts[0] || '' });
+    }
+    const isStatus = (c) => {
+      if (STATUS_WORD.test(nameOf(c.el)) || (c.kind === 'select' && STATUS_WORD.test(c.first || ''))) return true;
+      return new Set(c.texts.map(norm).filter((t) => t && badgeTexts.has(t))).size >= 2;
+    };
+    controls.sort((x, y) => (x.el.compareDocumentPosition(y.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const statusControl = controls.find(isStatus);
+    const status = statusControl ? statusControl.kind : 'none';
+    // Inline filters win over a panel button beside them; only a lone panel button reads as a panel.
+    const others = controls.some((c) => c !== statusControl) ? 'inline' : panelButton ? 'panel' : 'none';
+    return search !== 'none' || status !== 'none' || others !== 'none' ? { search, status, others } : null;
+  });
+
+  // ---- page header: { tag, fontSize, action: none | header-right | header-left | below-title, breadcrumb }
+  guard('pageHeader', () => {
+    let h = all(main, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside'))[0];
+    if (!h) h = all(document, 'h1, [role="heading"][aria-level="1"]').filter((e) => vis(e) && !e.closest('aside, nav'))[0];
+    if (!h) {
+      const h2 = all(main, 'h2').filter((e) => vis(e) && !e.closest('aside'))[0];
+      if (h2 && (!table || rectOf(h2).top < rectOf(table).top)) h = h2;
+    }
+    if (!h) return null;
+    const hr = rectOf(h);
+    let action = null;
+    let level = h;
+    for (let i = 0; i < 3 && !action; i++) {
+      level = level.parentElement;
+      if (!level || level === main || level === document.body || level.tagName === 'ASIDE') break;
+      if (table && level.contains(table)) break;
+      action = all(level, 'button, a[class*="btn" i], a[class*="button" i], [role="button"]').find((b) => vis(b) && !b.closest('nav, [class*="breadcrumb" i], [class*="crumb" i]') && b !== h && !h.contains(b));
+    }
+    let position = 'none';
+    if (action) {
+      const br = rectOf(action);
+      if (br.top >= hr.bottom - 4) position = 'below-title';
+      else position = br.left + br.width / 2 > hr.left + hr.width / 2 ? 'header-right' : 'header-left';
+    }
+    const breadcrumb = all(document, 'nav[aria-label*="breadcrumb" i], nav[aria-label*="đường dẫn" i], [aria-label="Breadcrumb" i], ol[class*="crumb" i], [class*="breadcrumb" i], [class*="crumbs" i]').some((c) => vis(c) && !c.closest('aside'));
+    const tag = h.tagName === 'H1' || h.tagName === 'H2' ? h.tagName.toLowerCase() : 'h1';
+    return { tag, fontSize: Math.round(parseFloat(getComputedStyle(h).fontSize)), action: position, breadcrumb };
+  });
+  return out;
+}
+
 // Resolves true once busy() has been false for quietMs, or false after timeoutMs.
 async function waitForQuiet(busy, quietMs, timeoutMs) {
   const end = Date.now() + timeoutMs;
@@ -1287,21 +1913,21 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
   return results;
 }
 
-// One browser for all targets, a new tab for each. A target that fails gets an error; a browser that cannot start rejects.
-// With states, each page that was audited is also opened with ?state=empty, error and loading; with checks, it gets the
-// behaviour checks. Each page, state and check tab gets at most timeoutS; one that takes longer may have hung the
-// browser, so it is stopped and a new one started.
-export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, sandbox = sandboxBlocked() === null }) {
-  const pages = targets.map((target) => {
-    try {
-      return { target, url: toUrl(target), error: null, loadingPlaceholders: 0, result: null, states: null, checks: null };
-    } catch (err) {
-      return { target, url: null, error: err.message, loadingPlaceholders: 0, result: null, states: null, checks: null };
+// The page's --consistency signatures (patternsInPage), after it loads and settles as for the audit.
+function readPatterns(browser, url, who = {}) {
+  return withPage(browser, url, who, async (send, { loadingPlaceholders }) => {
+    const tailwind = await evaluate(send, `(${tailwindInPage})()`);
+    if (tailwind.uses && !tailwind.loaded) {
+      throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run again');
     }
+    const signatures = await evaluate(send, `(${patternsInPage})(${JSON.stringify(PATTERNS.search)})`, false, AUDIT_TIMEOUT_MS);
+    return { loadingPlaceholders, signatures };
   });
-  const todo = pages.filter((p) => !p.error);
-  if (!todo.length) return pages;
-  const auditSource = readFileSync(AUDIT_JS, 'utf8');
+}
+
+// One browser for a run, started now. limited(work) runs work(browser) for one tab, at most timeoutS; a tab that takes
+// longer may have hung the browser, so it is stopped and the next tab starts a new one. close() stops the last one.
+async function browserRunner(executable, timeoutS, sandbox = true) {
   let browser = await Browser.launch(executable, { sandbox });
   const limited = async (work) => {
     if (!browser) browser = await Browser.launch(executable, { sandbox });
@@ -1330,6 +1956,32 @@ export async function auditTargets(targets, { pageType = null, browser: executab
       clearTimeout(timer);
     }
   };
+  const close = async () => {
+    if (browser) await browser.close();
+  };
+  return { limited, close };
+}
+
+// The targets as pages, each with its URL, or with an error when the target cannot be opened.
+const pagesFor = (targets, fields) =>
+  targets.map((target) => {
+    try {
+      return { target, url: toUrl(target), error: null, loadingPlaceholders: 0, ...fields };
+    } catch (err) {
+      return { target, url: null, error: err.message, loadingPlaceholders: 0, ...fields };
+    }
+  });
+
+// One browser for all targets, a new tab for each. A target that fails gets an error; a browser that cannot start rejects.
+// With states, each page that was audited is also opened with ?state=empty, error and loading; with checks, it gets the
+// behaviour checks. Each page, state and check tab gets at most timeoutS; one that takes longer may have hung the
+// browser, so it is stopped and a new one started.
+export async function auditTargets(targets, { pageType = null, browser: executable, states = false, checks = false, require = [], notApplicable = [], disposable = false, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, sandbox = sandboxBlocked() === null }) {
+  const pages = pagesFor(targets, { result: null, states: null, checks: null });
+  const todo = pages.filter((p) => !p.error);
+  if (!todo.length) return pages;
+  const auditSource = readFileSync(AUDIT_JS, 'utf8');
+  const { limited, close } = await browserRunner(executable, timeoutS, sandbox);
   try {
     for (const page of todo) {
       let base;
@@ -1356,14 +2008,40 @@ export async function auditTargets(targets, { pageType = null, browser: executab
       if (checks) page.checks = await behaviourChecks(limited, page.url, pageType, disposable, { require, notApplicable, cookies, expectText });
     }
   } finally {
-    if (browser) await browser.close();
+    await close();
   }
   return pages;
+}
+
+// --consistency: reads each target's signatures in a tab of one browser, then compares them (comparePatterns).
+// Returns { pages: [{ target, url, error, loadingPlaceholders, signatures }], patterns, differs }; differs lists the
+// targets that differ from the others in any pattern. A browser that cannot start rejects.
+export async function consistencyTargets(targets, { browser: executable, cookies = [], expectText = [], timeoutS = DEFAULT_PAGE_TIMEOUT_S, sandbox = sandboxBlocked() === null }) {
+  const pages = pagesFor(targets, { signatures: null });
+  const todo = pages.filter((p) => !p.error);
+  if (todo.length) {
+    const { limited, close } = await browserRunner(executable, timeoutS, sandbox);
+    try {
+      for (const page of todo) {
+        try {
+          Object.assign(page, await limited((b) => readPatterns(b, page.url, { cookies, expectText })));
+        } catch (err) {
+          page.error = err.message;
+        }
+      }
+    } finally {
+      await close();
+    }
+  }
+  const report = { pages, patterns: comparePatterns(pages) };
+  report.differs = differing(report);
+  return report;
 }
 
 // ------------------------------------------------------------------ command line
 
 const HELP = `Usage: node audit-cli.mjs <url | file.html>... [--type <type>] [--states] [--checks [--disposable] [--require <checks>] [--not-applicable <checks>]] [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--json] [--strict] [--browser <path>] [--no-sandbox]
+       node audit-cli.mjs --consistency <url | file.html> <url | file.html>... [--cookie <name=value> | --cookie-file <path> | --cookie-env <name>] [--expect-text <text>] [--json] [--browser <path>] [--no-sandbox]
 
 Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge or Chromium at 1440×900.
 
@@ -1408,7 +2086,18 @@ Audits each page with enterprise-admin-ui's audit.js in a headless Chrome, Edge 
                      or when CI is set, where the sandbox cannot start; everywhere else it stays on
 
 Exit code: 0 nothing failed; 1 an ✗ error (or any violation with --strict), a failed state, a check that failed, or a
-required check that is not verified; 2 a usage error, or a page, state or check that could not run.`;
+required check that is not verified; 2 a usage error, or a page, state or check that could not run.
+
+--consistency compares two or more pages instead of auditing them. For each page it reads the pagination (range,
+page size, page numbers, prev/next, load more, and its side of the table), the filter bar (the search box's side, a
+status filter as tabs, chips or a select, other filters inline or in a panel) and the page header (heading level and
+size, breadcrumb, where the primary action sits). The pattern most pages share is the shared one: a page that differs
+from it is marked ✗; when no pattern is shared by more than half the pages, every page that disagrees is marked ≠.
+Tabs and chips count as one kind of status filter, and a part one page lacks (no status filter, no header action) is
+not compared. A page without the pattern shows none and is not compared, so a list that lost its pager is not caught
+here. Only records in a table, role="table" or role="grid" are read: a list of cards shows none. It takes --cookie,
+--expect-text, --timeout, --json and --browser. Exit code: 0 every page shares each pattern it shows; 1 a page differs,
+or no pattern is shared by most pages; 2 a usage error, or a page or pattern that could not be read.`;
 
 export async function main(argv = process.argv.slice(2)) {
   let opts;
@@ -1443,14 +2132,21 @@ export async function main(argv = process.argv.slice(2)) {
   process.once('SIGINT', onSignal);
   process.once('SIGTERM', onSignal);
   let pages;
+  let report;
   try {
-    pages = await auditTargets(opts.targets, { pageType: opts.pageType, browser: executable, states: opts.states, checks: opts.checks, require: opts.require, notApplicable: opts.notApplicable, disposable: opts.disposable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout, sandbox: !opts.noSandbox && sandboxBlocked() === null });
+    const sandbox = !opts.noSandbox && sandboxBlocked() === null;
+    if (opts.consistency) report = await consistencyTargets(opts.targets, { browser: executable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout, sandbox });
+    else pages = await auditTargets(opts.targets, { pageType: opts.pageType, browser: executable, states: opts.states, checks: opts.checks, require: opts.require, notApplicable: opts.notApplicable, disposable: opts.disposable, cookies: opts.cookies, expectText: opts.expectText, timeoutS: opts.timeout, sandbox });
   } catch (err) {
     process.stderr.write(err.message + '\n');
     return 2;
   } finally {
     process.off('SIGINT', onSignal);
     process.off('SIGTERM', onSignal);
+  }
+  if (report) {
+    process.stdout.write((opts.json ? JSON.stringify(report, null, 2) : formatConsistency(report)) + '\n');
+    return consistencyExitCode(report);
   }
   process.stdout.write((opts.json ? JSON.stringify(pages, null, 2) : formatText(pages, opts.pageType)) + '\n');
   return exitCode(pages, opts.strict);

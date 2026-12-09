@@ -208,6 +208,9 @@ const PAGES = {
   '/busy': () => html('<h1>Tổng quan</h1><p>Đang tính toán.</p><script>addEventListener("load", function () { setTimeout(function () { for (;;) {} }, 0); });</script>'),
   // The Tailwind Play CDN fails to load (here: a 404), so the page has none of its styles.
   '/tailwind': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/cdn.tailwindcss.com/3.4.17"></script>'),
+  // The same failed CDN, with Tailwind's base styles from a prebuilt stylesheet (as the page templates link templates.css).
+  '/tailwind-prebuilt': () =>
+    html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><script src="/cdn.tailwindcss.com/3.4.17" async></script>', '*,:after,:before{--tw-border-spacing-x:0;--tw-ring-offset-width:0px}'),
   // Mock data with every state reachable through ?state=, as SKILL.md asks; and the same page without them.
   // An image that never loads, so the load event never fires.
   '/slow-load': () => html('<h1>Tổng quan</h1><p>Mọi chỉ số đều bình thường.</p><img src="/hang" alt="" width="1" height="1">'),
@@ -700,6 +703,11 @@ test('a page whose Tailwind CDN did not load exits 2', async () => {
   const r = await run([`${base}/tailwind`]);
   assert.equal(r.code, 2, r.output);
   assert.match(r.output, /Tailwind CDN did not load/);
+});
+
+test('a failed Tailwind CDN is fine when a prebuilt stylesheet brings the Tailwind styles', async () => {
+  const r = await run([`${base}/tailwind-prebuilt`, '--json']);
+  assert.equal(JSON.parse(r.stdout)[0].error, null, r.output);
 });
 
 test('a browser path that does not exist exits 2', async () => {

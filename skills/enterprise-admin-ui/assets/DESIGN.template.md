@@ -149,6 +149,17 @@ Every screen uses these. Build each once and reuse it. A screen that cannot foll
 
 Tones: neutral, info, success, warning, danger. Every status shows its text label.
 
+## Business rules
+
+Rules the screens must apply that the code cannot show: pay and tax, prices and discounts, approval limits, what is masked, who may see or export what. When a screen needs a rule that is not here, the agent asks, or names the rule it assumed in its reply. Replace the examples.
+
+| Area | Rule | Source |
+|---|---|---|
+| Payroll | Deduct the employee's social, health and unemployment insurance at the rates in force for the pay month | Labour law, checked each January |
+| Approvals | Purchase orders above 50.000.000 ₫ need the finance manager's approval | Finance policy |
+| Masking | Bank accounts show only their last 4 digits; API keys never appear in the audit log | Security policy |
+| Permissions | Viewers cannot export customer contact data | Data protection policy |
+
 ## Navigation
 
 | Group | Modules |

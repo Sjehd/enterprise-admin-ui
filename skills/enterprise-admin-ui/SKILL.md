@@ -18,7 +18,7 @@ People use management software all day to find records, change them safely and s
 
 ## Workflow
 
-1. **Read `DESIGN.md`** at the project root. If the project has no DESIGN.md and more than one screen, create it from `assets/DESIGN.template.md` before changing any screen, whatever the request is called (apply, improve, redesign). Fill product, roles, locale, status vocabulary and the accent the project uses from the user or the code. A single standalone file needs no DESIGN.md. A task on one screen reads DESIGN.md but never changes it unless the user asks; put anything worth recording in the reply.
+1. **Read `DESIGN.md`** at the project root. If the project has no DESIGN.md and more than one screen, create it from `assets/DESIGN.template.md` before changing any screen, whatever the request is called (apply, improve, redesign). Fill product, roles, locale, status vocabulary, the accent the project uses and the business rules the user states, from the user or the code. A single standalone file needs no DESIGN.md. A task on one screen reads DESIGN.md but never changes it unless the user asks; put anything worth recording in the reply.
 2. **Shared patterns:** when the task builds, redesigns or applies this skill to two or more screens:
    - List how each screen does pagination, the filter bar, the page header, status badges, dates and table rows.
    - Choose one implementation for each: what DESIGN.md already records wins; otherwise use the defaults in its Shared patterns section, and add that section when an existing DESIGN.md lacks it.
@@ -26,6 +26,7 @@ People use management software all day to find records, change them safely and s
    - Keep a different pattern only when the product needs it (an API that pages by cursor only), and write the reason in DESIGN.md and the reply.
    - A task on one screen of a larger app uses the Shared patterns for what it builds or changes and leaves the rest of that screen and the other screens alone; the reply names the screens that differ and offers to move them.
 3. **Model the work:** the entity (orders, invoices, employees…), the roles using the screen, the 1–3 tasks they come to do, and how many records they see. Before adding an action that changes the workflow (Save draft, server-side export, approval, background job), check that the product supports it (a status, an endpoint, a permission). If it does not, leave the action out and say what is missing; never invent roles, calculations or status transitions.
+   - **Business rules** (pay and tax, prices and discounts, approval limits, masking, who may see or export what) come from the prompt and DESIGN.md's Business rules; apply every rule recorded there. When a screen needs one that neither states, ask. If you go on without an answer, show the assumed value on the screen (the rate, the limit) and name the assumption in the reply.
 4. **Pick the page type** below and build its anatomy in order.
 5. **Apply** States, Saving, Tables and Foundations.
 6. **Verify** with the audit and the checklist at the end.
@@ -148,6 +149,7 @@ Design every state of every data region:
 | Partial failure | "48 updated, 2 failed" + the failed items |
 
 **Mock data:** when the page uses mock data, build every state in code and reach each one through the URL. In Next.js, read `?state=` in a client component under `<Suspense>` (`react-shadcn.md`); with `cacheComponents` on in `next.config`, a page that awaits `searchParams` needs `<Suspense>` above it (`loading.tsx` counts) or `next build` fails. Keep a server page that already builds.
+| `references/component-libraries.md` | Ant Design, MUI (Data Grid) or Vue with Element Plus: the props for tables, pagination, forms, states and confirmations |
 - no parameter: a skeleton on first load that resolves to data within about 500 ms; a filter that matches nothing shows the no-results state;
 - `?state=empty`: the empty state with its next action;
 - `?state=error`: the error state with Retry;
@@ -222,6 +224,7 @@ When the user asks to review or audit existing screens, report findings instead 
   - In a browser console, paste `scripts/audit.js`, then run `enterpriseAdminAudit({ pageType: 'list' })`.
   - With Playwright, use `page.addScriptTag({ path })` then `page.evaluate(...)`.
   - Fix every ✗ error and review every ! warning.
+- **Consistency:** after a task on two or more screens, run `node <this skill's folder>/scripts/audit-cli.mjs --consistency <page> <page> …`. Move every page marked ✗ to the shared pattern; when it reports that no pattern is shared (≠), choose one in DESIGN.md › Shared patterns and move every page to it.
 - **Manual checklist:**
   - [ ] Every screen uses the same pager, filter controls and page header (DESIGN.md's Shared patterns when the project has one); exceptions are written down
   - [ ] Every list and related list has first-use, no-results, loading and error states

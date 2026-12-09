@@ -28,7 +28,7 @@ Then try a prompt:
 
 - **Blind result:** 19% → 44% of what each screen needed, without and with the skill, on 12 screens it was never tuned for (Claude Sonnet 5.5, skill v0.5.8). That is more than double, but still less than half of what a screen needs, so review what it builds. The checklists were written independently and the pages reviewed blind. [How it was measured](docs/results.md#two-kinds-of-numbers)
 - **Consistency result:** on a five-page test app, version 0.6.0 of the skill kept pagination and filters the same on every page in 4 of 4 runs; an earlier version of the skill did in 0 of 4. Over all eight runs of the current skill, four of them on a variant with its own theme, the filter bar matched in 6 of 8. Measured on 2026-12-02 with one model, one test app and its variant, and a grader the project built. [Details and limits](docs/results.md#consistency-across-pages)
-- **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 26% to 33%. Put them in your prompt or your project's docs. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
+- **Limits:** the skill does not know your business. On the same 12 screens, rules the prompt did not state, such as statutory payroll deductions, went from 26% to 33%. Put them in your prompt or in the Business rules section of `DESIGN.md`, and the skill applies them. [Where it helps, and where it cannot](docs/results.md#where-it-helps-and-where-it-cannot)
 
 [![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Version 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
 
@@ -191,25 +191,25 @@ Examples:
 
 ## How it works
 
-**One set of decisions for the whole app.** In a project with several screens, the skill starts from `DESIGN.md`: product, roles, locale, status names and accent. When a task covers two or more screens, it chooses one pager, filter bar, page header, status badge, date format and table row, builds each once and moves every screen to it. A screen that needs a different pattern gets a written reason in `DESIGN.md`.
+**One set of decisions for the whole app.** In a project with several screens, the skill starts from `DESIGN.md`: product, roles, locale, status names, accent and the business rules your screens must apply. When a task covers two or more screens, it chooses one pager, filter bar, page header, status badge, date format and table row, builds each once and moves every screen to it. A screen that needs a different pattern gets a written reason in `DESIGN.md`.
 
 **A recipe for each page type.** List, record detail, create/edit form, dashboard, settings, wizard and CSV import, reports and printable documents, calendars, boards and trees, plus roles, permissions and approvals. Each recipe says what the screen contains, and in what order.
 
 **States and saving.** Every list and section that shows data gets an empty state with its next action, a skeleton while loading, and an error with Retry. Forms validate each field as people leave it, keep their input when saving fails, and warn before unsaved changes are lost.
 
-**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 23 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and a GitHub Action runs it in CI. See [the audit](docs/audit.md), which also lists what it runs on your machine.
+**An audit to check the result.** The skill ships a browser audit with no dependencies. `audit.js` has 25 rules for what a browser can check, such as text size, contrast, alignment, row height and template tells, and scores each page from 0 to 100. The skill has the agent run it before handing a page back, and a GitHub Action runs it in CI. See [the audit](docs/audit.md), which also lists what it runs on your machine.
 
 <details>
 <summary><b>What's inside</b></summary>
 
 ```
 skills/enterprise-admin-ui/
-├─ SKILL.md            257 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
-├─ references/         17 files, loaded only when the task needs them
-├─ scripts/audit.js    dependency-free browser audit, 23 rules, score 0–100
+├─ SKILL.md            260 lines: workflow, page recipes, states, saving, tables, foundations, Review mode
+├─ references/         18 files, loaded only when the task needs them
+├─ scripts/audit.js    dependency-free browser audit, 25 rules, score 0–100
 ├─ scripts/audit-cli.mjs  runs the audit from a terminal in headless Chrome or Edge, no dependencies; --states and --checks test the states and behaviour, --consistency compares pages
 └─ assets/
-   ├─ templates/           optional single-file list, detail and form pages
+   ├─ templates/           optional list, detail and form pages; templates.css styles them offline
    ├─ tokens.css           shadcn-compatible tokens, light and dark, Tailwind v4 @theme
    └─ DESIGN.template.md   per-project decision file (Google design.md format)
 ```
@@ -229,6 +229,7 @@ skills/enterprise-admin-ui/
 | `accessibility.md` | WCAG 2.2 AA checklist for admin screens |
 | `anti-patterns.md` | 23 "AI template" tells, each with its fix and a way to detect it |
 | `react-shadcn.md` | TanStack Table, react-hook-form + zod, URL state, shadcn Sidebar |
+| `component-libraries.md` | Ant Design, MUI Data Grid and Vue with Element Plus: props for tables, pagination, forms, states and confirmations |
 | `reports-print.md` | reports (periods, comparisons, totals, export) and printable documents (invoices, payslips) |
 | `calendars.md` | leave, shift and booking calendars: week start, multi-day bars, coverage, keyboard grid |
 | `boards.md` | Kanban boards: columns and limits, moving cards without dragging, side-panel details |
@@ -263,9 +264,9 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 **Will it fight my design system?** No. A design system from a library or an internal kit always wins. A theme your project defines itself is kept too, apart from its template-tell values, as [Scope](#scope-and-your-design-system) describes. A `DESIGN.md` in the project records your accent, density and status vocabulary, and the skill reads it first.
 
-**How many tokens does it cost?** `SKILL.md` is 257 lines (about 24 KB, roughly 6k tokens). References load only when the task needs them, for example `tables.md` for a table.
+**How many tokens does it cost?** `SKILL.md` is 260 lines (about 24 KB, roughly 6k tokens). References load only when the task needs them, for example `tables.md` for a table.
 
-**What does it run on my machine, and does any data leave it?** The skill is Markdown that your agent reads. The audit it asks the agent to run starts your installed Chrome or Edge in headless mode with a throwaway profile, sends nothing to any address of its own, and prints its report in the terminal. It clicks Delete only with `--disposable`, for mock data. Opening one of the page templates loads Tailwind from its CDN. [What runs on your machine](docs/audit.md#what-runs-on-your-machine)
+**What does it run on my machine, and does any data leave it?** The skill is Markdown that your agent reads. The audit it asks the agent to run starts your installed Chrome or Edge in headless mode with a throwaway profile, sends nothing to any address of its own, and prints its report in the terminal. It clicks Delete only with `--disposable`, for mock data. The page templates load Tailwind from its CDN when online; `templates.css` beside them styles them without it. [What runs on your machine](docs/audit.md#what-runs-on-your-machine)
 
 **Does it handle Vietnamese and other locales?** Yes. Formatting goes through `Intl` with the project locale. `data-formatting.md` has a vi-VN profile: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, `Asia/Ho_Chi_Minh` and diacritic-insensitive search.
 
@@ -277,7 +278,7 @@ The skills work together. Use an aesthetics skill for the marketing site and thi
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
-**Does it work without React?** Yes. The rules are stack-neutral, and the examples use React, Tailwind and shadcn/ui. Single-file HTML with the Tailwind CDN is covered too.
+**Does it work without React?** Yes. The rules are stack-neutral, and the examples use React, Tailwind and shadcn/ui. `component-libraries.md` covers Ant Design, MUI and Vue with Element Plus, and single-file HTML with the Tailwind CDN is covered too.
 
 ## Contributing
 

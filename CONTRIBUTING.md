@@ -38,6 +38,7 @@ To try the audit on a page: `npm run audit -- tests/fixtures/list-clean.html --t
 | `tests/adapters.test.mjs` | `adapters/` is what `tools/build-adapters.mjs` builds from `SKILL.md` |
 | `tests/repo-facts.test.mjs` | The numbers and names in the three READMEs, the plugin manifests and `CHANGELOG.md` match the files, and `audit.js` reports the right version |
 | `tests/action.test.mjs` | `action.yml` and `tools/audit-action.mjs` agree on the inputs, and the action exits as the CLI does |
+| `tests/templates.test.mjs` | `templates.css` is built from the page templates, and each template keeps its styles and has no ✗ error with the network blocked |
 
 CI runs all of them on every push to `main` and every pull request. A failing test shows as an annotation on the pull request.
 
@@ -60,6 +61,10 @@ When the line count of `SKILL.md` changes, update the line count in the three RE
 - **A false positive.** Add the page that was flagged wrongly as a clean fixture, then fix the rule.
 - **A new rule.** Add a fixture that fails it: a test checks that every rule fails on at least one fixture. Update the rule count in the three READMEs.
 - **Versions.** `VERSION` in `audit.js` names the release that ships its rules, so every result says which rule set ran. With the first `audit.js` change after a release, set it to the next release (`0.6.0` → `0.7.0`), and describe the change under `[Unreleased]` in `CHANGELOG.md`. A test checks both.
+
+## Changing a page template
+
+The templates in `skills/enterprise-admin-ui/assets/templates/` link `templates.css`, the Tailwind classes they use, built ahead of time so they keep their styles without Internet access. After you add or change a class, run `npm run build:templates` and commit `templates.css`. A test fails until you do.
 
 ## Adding a reference
 

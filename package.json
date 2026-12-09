@@ -12,9 +12,12 @@
     "audit": "node skills/enterprise-admin-ui/scripts/audit-cli.mjs",
     "build:adapters": "node tools/build-adapters.mjs",
     "check:adapters": "node tools/build-adapters.mjs --check",
-    "check:next": "node tools/check-next-build.mjs"
+    "check:next": "node tools/check-next-build.mjs",
+    "build:templates": "node tools/build-template-css.mjs",
+    "check:templates": "node tools/build-template-css.mjs --check"
   },
   "devDependencies": {
-    "playwright": "1.64.1"
+    "playwright": "1.64.1",
+    "tailwindcss": "3.4.19"
   }
 }

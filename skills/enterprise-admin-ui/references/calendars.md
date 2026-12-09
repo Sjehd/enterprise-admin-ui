@@ -83,6 +83,7 @@ Opening an entry (click, Enter or Space) opens a side panel or popover with:
 - **Entries:**
   - An entry is a `<button>` whose accessible name includes the date range and status: "Lan, annual leave, 10 to 14 November, pending".
   - Tab moves through the entries of the focused day.
+- **Free slots:** a slot that can be booked is a `<button>` whose name says which slot it is: the visible "Free" followed by the date and time, "Free, Tue 11/11/2026, 09:00–09:30". A row of buttons that all read "Free" or "Available" cannot be told apart by a screen reader or speech input (audit `slot-name`).
 - **Changing range** moves focus to the range heading and announces it ("December 2026").
 - **The list view** is plain table navigation, so it is the simplest accessible route. Link to it from the toolbar.
 
@@ -139,3 +140,4 @@ When the day cells and the bars share one CSS grid (cells spanning every grid ro
 - [ ] Daily counts ("3 of 8 off") and an over-limit warning with text
 - [ ] Details show absolute dates and working days; approve and reject update in place and announce
 - [ ] The grid is keyboard operable (roving tabindex, arrows, Page Up/Down), and a list view exists
+- [ ] Every free slot's name includes its date and time, not only "Free"

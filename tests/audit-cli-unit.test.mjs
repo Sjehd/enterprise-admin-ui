@@ -25,6 +25,7 @@ import {
   parseCli,
   samePath,
   stateUrl,
+  sandboxBlocked,
   sweepStaleProfiles,
   toUrl,
   withRequirement,
@@ -38,9 +39,9 @@ test('PAGE_TYPES lists the 11 page types in order', () => {
 });
 
 test('parseCli: targets and flags', () => {
-  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', json: false, strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, browser: null, help: false });
-  const all = parseCli(['--json', '--strict', '--states', '--checks', '--disposable', '--timeout', '120', '--browser', '/x/chrome', 'a', 'b']);
-  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, json: true, strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, browser: '/x/chrome', help: false });
+  assert.deepEqual(parseCli(['a.html', '--type', 'list']), { targets: ['a.html'], pageType: 'list', json: false, strict: false, states: false, checks: false, require: [], notApplicable: [], disposable: false, cookies: [], expectText: [], timeout: 90, browser: null, noSandbox: false, consistency: false, help: false });
+  const all = parseCli(['--json', '--strict', '--states', '--checks', '--disposable', '--timeout', '120', '--browser', '/x/chrome', '--no-sandbox', 'a', 'b']);
+  assert.deepEqual(all, { targets: ['a', 'b'], pageType: null, json: true, strict: true, states: true, checks: true, require: [], notApplicable: [], disposable: true, cookies: [], expectText: [], timeout: 120, browser: '/x/chrome', noSandbox: true, consistency: false, help: false });
 });
 
 test('parseCli: --require and --not-applicable take check names', () => {
@@ -235,9 +236,10 @@ test('browserArgs: headless over a pipe, plus what each platform needs (as Playw
     const args = browserArgs({ platform });
     for (const flag of ['--headless=new', '--remote-debugging-pipe', '--hide-scrollbars', '--disable-dev-shm-usage']) assert.ok(args.includes(flag), `${platform}: ${flag}`);
   }
-  assert.ok(browserArgs({ platform: 'linux' }).includes('--no-sandbox'), 'containers and root (Docker agents, CI) cannot start the sandbox');
-  assert.ok(!browserArgs({ platform: 'win32' }).includes('--no-sandbox'));
-  assert.ok(!browserArgs({ platform: 'darwin' }).includes('--no-sandbox'));
+  for (const platform of ['linux', 'darwin', 'win32']) {
+    assert.ok(!browserArgs({ platform }).includes('--no-sandbox'), `${platform}: the sandbox stays on by default`);
+    assert.ok(browserArgs({ platform, sandbox: false }).includes('--no-sandbox'), `${platform}: sandbox false turns it off`);
+  }
   for (const flag of ['--use-mock-keychain', '--password-store=basic']) assert.ok(browserArgs({ platform: 'darwin' }).includes(flag), `darwin: ${flag}`);
   assert.ok(browserArgs({ platform: 'win32' }).includes('--edge-skip-compat-layer-relaunch'));
   const disabled = (platform) => (browserArgs({ platform }).find((a) => a.startsWith('--disable-features=')) || '').slice('--disable-features='.length).split(',');
@@ -508,6 +510,39 @@ test('parseCli: a cookie needs a name and an =; --cookie needs an http(s) target
   assert.throws(() => parseCli(['file:///tmp/p.html', '--cookie', 'sid=1']), UsageError);
   assert.throws(() => parseCli(['http://x/', '--expect-text', '']), UsageError);
   assert.doesNotThrow(() => parseCli(['page.html', '--expect-text', 'x']));
+});
+
+test('parseCli: --cookie-file and --cookie-env read cookies without putting them on the command line', () => {
+  const files = { 'c.txt': '# test session\nsid=abc\n\ntheme=light; lang=vi\n' };
+  const readFile = (path) => {
+    if (!(path in files)) throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+    return files[path];
+  };
+  const env = { SESSION: 'sid=from-env; b=c=d', EMPTY: '' };
+  const o = parseCli(['http://x/', '--cookie', 'a=1', '--cookie-file', 'c.txt', '--cookie-env', 'SESSION'], { env, readFile });
+  assert.deepEqual(o.cookies, ['a=1', 'sid=abc', 'theme=light', 'lang=vi', 'sid=from-env', 'b=c=d']);
+  assert.throws(() => parseCli(['http://x/', '--cookie-file', 'missing.txt'], { env, readFile }), /--cookie-file: cannot read missing\.txt \(ENOENT\)/);
+  assert.throws(() => parseCli(['http://x/', '--cookie-env', 'NOPE'], { env, readFile }), /NOPE is not set/);
+  assert.throws(() => parseCli(['http://x/', '--cookie-env', 'EMPTY'], { env, readFile }), /EMPTY is not set/);
+  files['bad.txt'] = 'sid=ok\nsecret-without-equals\n';
+  assert.throws(() => parseCli(['http://x/', '--cookie-file', 'bad.txt'], { env, readFile }), (err) => err instanceof UsageError && !err.message.includes('secret'), 'the message never repeats a value');
+  files['blank.txt'] = '# nothing\n\n';
+  assert.throws(() => parseCli(['http://x/', '--cookie-file', 'blank.txt'], { env, readFile }), /holds no cookie/);
+  assert.throws(() => parseCli(['page.html', '--cookie-env', 'SESSION'], { env, readFile }), /needs http\(s\) URLs/, 'a file target still cannot take a cookie');
+  assert.doesNotThrow(() => parseCli(['--help', '--cookie-file', 'missing.txt'], { env, readFile }), '--help reads nothing');
+});
+
+test('sandboxBlocked: only on Linux as root, in a container or on CI; a personal machine keeps the sandbox', () => {
+  const none = () => false;
+  const linux = (over = {}) => sandboxBlocked({ platform: 'linux', uid: 1000, env: {}, exists: none, ...over });
+  assert.equal(linux(), null, 'a user on a Linux desktop');
+  assert.equal(linux({ uid: 0 }), 'root');
+  assert.equal(linux({ exists: (path) => path === '/.dockerenv' }), 'container', 'Docker');
+  assert.equal(linux({ exists: (path) => path === '/run/.containerenv' }), 'container', 'Podman');
+  assert.equal(linux({ env: { container: 'podman' } }), 'container', 'the container variable');
+  assert.equal(linux({ env: { CI: 'true' } }), 'CI', 'GitHub Actions sets CI=true');
+  assert.equal(linux({ env: { CI: 'false' } }), null, 'CI=false is not CI');
+  for (const platform of ['win32', 'darwin']) assert.equal(sandboxBlocked({ platform, uid: 0, env: { CI: 'true' }, exists: () => true }), null, platform);
 });
 
 test('samePath compares pathnames, ignoring one trailing slash, the query and the hash', () => {

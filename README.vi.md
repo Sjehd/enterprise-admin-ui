@@ -2,23 +2,37 @@
 
 [English](README.md) · **Tiếng Việt** · [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+**Màn hình quản trị chạy đúng ngay từ ngày đầu.** enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và GitHub Copilot. Skill này dạy coding agent của bạn cách phần mềm doanh nghiệp lâu năm vận hành. Dùng skill cho trang quản trị, công cụ back-office, ERP, CRM và các màn hình khác nằm sau trang đăng nhập.
 
-**Màn hình quản trị chạy đúng ngay từ ngày đầu.**
+[![Cùng một trang đơn hàng, từ cùng prompt và cùng dữ liệu. Không có skill: các ô KPI phía trên bảng và tiêu đề cột viết hoa toàn bộ. Có skill: tab trạng thái kèm số lượng, số kết quả kèm tổng tiền, tiêu đề cột chỉ viết hoa chữ đầu, chọn hàng và nút Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)
 
-enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và GitHub Copilot. Skill này dạy coding agent của bạn cách phần mềm doanh nghiệp lâu năm vận hành. Dùng skill cho trang quản trị, công cụ back-office, ERP, CRM và các màn hình khác nằm sau trang đăng nhập.
+Cài từ thư mục dự án của bạn:
 
-| 1 · Xem | 2 · Cài | 3 · Thử một prompt |
-|---|---|---|
-| [Cùng các màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3) | `npx skills add vietIT2002/enterprise-admin-ui`<br>Windows: `npx.cmd skills add vietIT2002/enterprise-admin-ui --copy` | `/enterprise-admin-ui Làm trang danh sách đơn hàng cho ERP: bộ lọc, thao tác hàng loạt, phân trang` |
+```bash
+npx skills add vietIT2002/enterprise-admin-ui
+```
 
-![Cùng trang đơn hàng từ cùng prompt và cùng dữ liệu, không có và có skill: bộ lọc và số kết quả, tìm kiếm không có kết quả, và xóa một đơn](docs/img/same-data-orders.png)
+Trên Windows PowerShell, chạy `npx.cmd skills add vietIT2002/enterprise-admin-ui --copy`. [Các cách cài khác](#cài-đặt)
+
+Rồi thử một prompt:
+
+```text
+/enterprise-admin-ui Làm trang danh sách đơn hàng cho ERP: bộ lọc, thao tác hàng loạt, phân trang
+/enterprise-admin-ui Review app/orders/page.tsx
+/enterprise-admin-ui Áp dụng skill này cho toàn bộ app, giữ màu thương hiệu của chúng tôi
+```
+
+[Xem mọi màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3). Thêm các khoảnh khắc từ trang đơn hàng ở trên: [tìm kiếm không có kết quả](docs/img/same-data-orders-2-no-results.png) và [xóa một đơn hàng](docs/img/same-data-orders-3-delete.png).
 
 ## Kết quả đo được, không phải lời tuyên bố
 
 - **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 19% những gì mỗi màn hình cần khi không có skill, và 44% khi có skill (Claude Sonnet 5.5, skill v0.5.8). Tức là tăng hơn gấp đôi, nhưng vẫn chưa tới một nửa những gì một màn hình cần, nên bạn cần review những gì skill dựng. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
 - **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill phiên bản 0.6.0 giữ phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy; với một phiên bản trước đó của skill, kết quả là 0/4. Trong cả tám lượt chạy skill hiện tại (bốn lượt trong số đó trên một biến thể có theme riêng), thanh bộ lọc khớp nhau ở 6/8 lượt. Đo ngày 2026-12-02 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
 - **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc tài liệu của dự án. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
+
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+
+**Mục lục:** [Màn hình thay đổi thế nào](#màn-hình-của-bạn-thay-đổi-thế-nào) · [Cài đặt](#cài-đặt) · [Cách dùng](#cách-dùng) · [Cách skill hoạt động](#cách-skill-hoạt-động) · [So sánh](#so-sánh-với-các-skill-khác) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp) · [Đóng góp](#đóng-góp)
 
 ## Màn hình của bạn thay đổi thế nào
 
@@ -167,9 +181,11 @@ Ví dụ:
 /enterprise-admin-ui Làm trang danh sách đơn hàng cho ERP: bộ lọc, thao tác hàng loạt, phân trang
 /enterprise-admin-ui Làm form tạo/sửa khách hàng có kiểm tra dữ liệu và nút Lưu nháp
 /enterprise-admin-ui Review app/orders/page.tsx
+/enterprise-admin-ui Áp dụng skill này cho toàn bộ app, giữ màu thương hiệu của chúng tôi
 ```
 
 - **Dựng màn hình:** nêu tên màn hình và dữ liệu của nó. Với dự án có nhiều màn hình, skill tạo `DESIGN.md` trước, từ câu trả lời của bạn hoặc từ code, và các màn hình sau đều theo file này.
+- **Toàn bộ app:** yêu cầu áp dụng skill cho toàn bộ app, hoặc thiết kế lại cả app. Skill ghi các quyết định vào `DESIGN.md`, chuyển mọi màn hình sang dùng chung một bộ phân trang, thanh bộ lọc và header trang, và thay các giá trị mang dấu hiệu template trong theme của dự án (sidebar tối, gradient, bóng đổ trên card) nhưng vẫn giữ màu thương hiệu. Câu trả lời liệt kê những gì đã thay.
 - **Review:** yêu cầu "review" hoặc "audit". Skill liệt kê các vấn đề theo dạng `path:line — rule — fix`, nhóm theo cấp (`data`, `states`, `a11y`, `layout`, `tells`), và chỉ sửa code khi bạn yêu cầu sửa.
 - **Không bắt buộc gõ lệnh:** trong Claude Code, skill tự nạp ở 20/20 prompt về màn hình quản lý. Với cả 10 prompt về landing page, skill không nạp, đúng như mong muốn ([cách kiểm tra](docs/results.md#triggering-on-its-own)). Các agent khác chưa được đo. Hãy gọi tên skill để chắc chắn.
 
@@ -181,7 +197,7 @@ Ví dụ:
 
 **Trạng thái và lưu dữ liệu.** Mọi danh sách và mọi khu vực hiển thị dữ liệu đều có trạng thái trống kèm việc cần làm tiếp, khung chờ khi đang tải, và thông báo lỗi có nút Thử lại. Form kiểm tra từng ô khi người dùng rời khỏi ô đó, giữ dữ liệu đã nhập khi lưu bị lỗi, và cảnh báo trước khi thay đổi chưa lưu bị mất.
 
-**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 23 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và bạn có thể chạy audit trong CI. Xem [trang về audit](docs/audit.md).
+**Audit để kiểm tra kết quả.** Skill đi kèm một audit chạy trên trình duyệt, không cần thư viện ngoài. `audit.js` có 23 quy tắc cho những gì trình duyệt kiểm tra được, như cỡ chữ, độ tương phản, căn lề, chiều cao hàng và các dấu hiệu template, rồi chấm mỗi trang từ 0 đến 100. Skill yêu cầu agent chạy audit trước khi trả trang về cho bạn, và một GitHub Action chạy audit trong CI. Xem [trang về audit](docs/audit.md); trang này cũng nêu audit chạy những gì trên máy bạn.
 
 <details>
 <summary><b>Bên trong có gì</b></summary>
@@ -191,7 +207,7 @@ skills/enterprise-admin-ui/
 ├─ SKILL.md            257 dòng: quy trình, công thức trang, trạng thái, lưu, bảng, nền tảng, Review mode
 ├─ references/         17 file, chỉ nạp khi tác vụ cần
 ├─ scripts/audit.js    audit chạy trên trình duyệt, không cần thư viện ngoài, 23 quy tắc, điểm 0–100
-├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi
+├─ scripts/audit-cli.mjs  chạy audit từ terminal bằng Chrome hoặc Edge chạy ngầm, không cần thư viện ngoài; --states và --checks kiểm tra trạng thái và hành vi, --consistency so sánh các trang
 └─ assets/
    ├─ templates/           tùy chọn: trang danh sách, chi tiết và form dạng một file HTML
    ├─ tokens.css           token tương thích shadcn, sáng và tối, Tailwind v4 @theme
@@ -228,17 +244,18 @@ Nếu dự án đã có design system, skill giữ nguyên component và token c
 
 ## So sánh với các skill khác
 
-Dựa trên repository của từng skill, tính đến ngày 2026-11-04.
+Dựa trên repository của từng skill, tính đến ngày 2026-12-09.
 
 | Skill | Trọng tâm | Quy trình cho màn hình quản lý |
 |---|---|---|
-| `anthropics/skills` · `frontend-design` | Thẩm mỹ khác biệt, "chấp nhận rủi ro thẩm mỹ" | Không phải mục tiêu của nó |
-| `nextlevelbuilder/ui-ux-pro-max` | Danh mục phong cách và loại sản phẩm | Ít (một dòng về thao tác hàng loạt) |
-| `Leonxlnx/taste-skill` | Định hướng nghệ thuật, màn hình ứng dụng, một bảng "dấu hiệu" (tells) | Một phần |
-| `pbakaus/impeccable` | Bộ dò lỗi thiết kế (62 quy tắc), chế độ "Operate" cho màn hình ứng dụng | Một phần (thiếu audit log và phân trang) |
+| `anthropics/skills` · `frontend-design` | Thiết kế hình ảnh khác biệt, có chủ đích | Không phải mục tiêu của nó |
+| `nextlevelbuilder/ui-ux-pro-max-skill` | Dữ liệu thiết kế UI/UX tra cứu được, cho 23 stack | Ít (quy tắc về form và trạng thái, một dòng về thao tác hàng loạt; không có phân trang, vai trò hay audit log) |
+| `Leonxlnx/taste-skill` | Website công ty, kiểm tra trên trình duyệt | Không phải mục tiêu của nó |
+| `pbakaus/impeccable` | Các lệnh thiết kế và bộ dò lỗi (62 quy tắc), chế độ "Operate" cho màn hình ứng dụng | Một phần (trạng thái, phân trang, định dạng theo locale; không có thao tác hàng loạt, audit log hay phê duyệt) |
+| `thienanblog/awesome-ai-agent-skills` · `office-web-ui-system` | Dashboard, trang quản trị, CRM/ERP và màn hình CRUD | Một phần (loại trang, thanh bộ lọc, bảng, trạng thái; không có vai trò, audit log, phê duyệt hay định dạng theo locale) |
 | **enterprise-admin-ui** | Màn hình nghiệp vụ, cố ý không hào nhoáng | Danh sách, bộ lọc, thao tác hàng loạt, form có dòng hàng, phân quyền, lịch sử thay đổi, phê duyệt, nhập dữ liệu, định dạng theo locale, đủ mọi trạng thái |
 
-**Trên màn hình quản lý** (chấm mù, cùng 12 đề viết độc lập, mỗi đề một trang, Claude Sonnet 5.5), enterprise-admin-ui đạt 44% checklist nghiệm thu, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% và không dùng skill 19%. Đây là lĩnh vực sở trường của skill này, và các skill khác chạy mà không có script của chúng. [Phương pháp và dữ liệu](docs/results.md#how-it-compares)
+**Trên màn hình quản lý** (chấm mù, cùng 12 đề viết độc lập, mỗi đề một trang, Claude Sonnet 5.5), enterprise-admin-ui đạt 44% checklist nghiệm thu, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% và không dùng skill 19%. Đây là lĩnh vực sở trường của skill này, và các skill khác chạy mà không có script của chúng. Lượt đo đó không có office-web-ui-system. [Phương pháp và dữ liệu](docs/results.md#how-it-compares)
 
 Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm mỹ cho website marketing và skill này cho ứng dụng sau trang đăng nhập.
 
@@ -247,6 +264,8 @@ Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm 
 **Skill có xung đột với design system của bạn không?** Không. Design system từ thư viện hoặc bộ kit nội bộ luôn được ưu tiên. Theme do chính dự án định nghĩa cũng được giữ, trừ các giá trị mang dấu hiệu template, như phần [Phạm vi](#phạm-vi-và-design-system-của-bạn) đã mô tả. File `DESIGN.md` trong dự án ghi lại màu nhấn, mật độ và bộ từ vựng trạng thái của bạn, và skill đọc file này trước tiên.
 
 **Skill tốn bao nhiêu token?** `SKILL.md` dài 257 dòng (khoảng 24 KB, tầm 6k token). Các file tham khảo chỉ được nạp khi tác vụ cần, ví dụ `tables.md` khi làm bảng.
+
+**Skill chạy gì trên máy tôi, và dữ liệu có bị gửi ra ngoài không?** Bản thân skill là các file Markdown mà agent đọc. Audit mà skill yêu cầu agent chạy sẽ mở Chrome hoặc Edge đã cài ở chế độ chạy ngầm với một profile tạm, không tự gửi gì tới bất kỳ địa chỉ nào, và in báo cáo ra terminal. Audit chỉ bấm Xóa khi có `--disposable`, dành cho dữ liệu giả. Khi mở một trong các template trang, trình duyệt tải Tailwind từ CDN. [Audit chạy những gì trên máy bạn](docs/audit.md#what-runs-on-your-machine)
 
 **Skill có hỗ trợ tiếng Việt và các locale khác không?** Có. Việc định dạng đi qua `Intl` với locale của dự án. `data-formatting.md` có sẵn bộ quy ước vi-VN: `1.250.000 ₫`, `dd/MM/yyyy HH:mm`, `Asia/Ho_Chi_Minh` và tìm kiếm không phân biệt dấu.
 

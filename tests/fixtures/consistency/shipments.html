@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shipments</title>
+<!-- audit-cli --consistency fixture: departs from orders.html, customers.html and invoices.html in all three patterns:
+     Load more instead of the pager, the search box on the right with no status filter, and a 24px title with no breadcrumb. -->
+<style>
+[hidden]{display:none!important}
+html{font:14px/20px system-ui,sans-serif;color:#0f172a;background:#fff}
+body{margin:0;display:flex}
+aside{width:200px;padding:16px;border-right:1px solid #e2e8f0}
+aside a{display:block;color:#0f172a;padding:6px 0}
+main{flex:1;padding:16px 24px}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+h1{font-size:24px;line-height:32px;font-weight:600;margin:0}
+.filters{display:flex;justify-content:flex-end;margin-bottom:12px}
+button,input{font:inherit;height:32px}
+button{padding:0 12px}
+input{width:240px;padding:0 8px}
+table{border-collapse:collapse;width:100%}
+th,td{height:40px;padding:0 12px;text-align:left;border-bottom:1px solid #e2e8f0}
+.more{display:flex;justify-content:center;margin-top:12px}
+</style>
+</head>
+<body>
+<aside><nav aria-label="Main"><a href="#">Orders</a><a href="#">Customers</a><a href="#">Invoices</a><a href="#">Shipments</a></nav></aside>
+<main>
+  <div class="header"><h1>Shipments</h1><button type="button">Create shipment</button></div>
+  <section aria-label="Shipment list">
+    <div class="filters"><input type="search" aria-label="Search shipments" placeholder="Search shipments"></div>
+    <table>
+      <thead><tr><th>Shipment</th><th>Order</th><th>Carrier</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>SH-0781</td><td>SO-1042</td><td>GHN</td><td>In transit</td></tr>
+        <tr><td>SH-0780</td><td>SO-1041</td><td>Viettel Post</td><td>Delivered</td></tr>
+        <tr><td>SH-0779</td><td>SO-1039</td><td>GHN</td><td>Delivered</td></tr>
+      </tbody>
+    </table>
+    <div class="more"><button type="button">Load more</button></div>
+  </section>
+</main>
+</body>
+</html>

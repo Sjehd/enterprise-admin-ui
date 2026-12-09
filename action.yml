@@ -1,0 +1,83 @@
+name: enterprise-admin-ui audit
+description: Audit admin screens in headless Chrome with the enterprise-admin-ui audit, and fail the job on an error.
+author: vietIT2002
+branding:
+  icon: check-square
+  color: blue
+
+# Each input reaches tools/audit-action.mjs as an EAUI_* environment variable, never inside a script.
+inputs:
+  targets:
+    description: URLs or HTML files to audit, separated by spaces or new lines. Start the app in an earlier step.
+    required: true
+  type:
+    description: 'The page type: list, detail, form, dashboard, settings, wizard, report, document, calendar, board or tree.'
+    required: false
+    default: ''
+  states:
+    description: "'true' also opens ?state=empty, ?state=error and ?state=loading and checks each one (pages with mock data)."
+    required: false
+    default: 'false'
+  checks:
+    description: "'true' also uses each page as a person would: search, Export, Print, Delete (with disposable) and a status region."
+    required: false
+    default: 'false'
+  disposable:
+    description: "'true' lets the checks click Delete. Only for mock data or a test copy you can reset, never real data."
+    required: false
+    default: 'false'
+  require:
+    description: 'With checks: the checks each page must have, comma-separated (search, export, print, confirm, live-region).'
+    required: false
+    default: ''
+  not-applicable:
+    description: 'With checks: the checks the pages have no use for, comma-separated.'
+    required: false
+    default: ''
+  expect-text:
+    description: Text every page must show once loaded, so a redirect to a sign-in page fails setup instead of being graded.
+    required: false
+    default: ''
+  cookie:
+    description: 'Cookies for pages behind a sign-in: name=value, several separated by ";". Pass a secret; it reaches the audit through an environment variable, not a command line.'
+    required: false
+    default: ''
+  strict:
+    description: "'true' fails the job on warnings too."
+    required: false
+    default: 'false'
+  args:
+    description: 'Other audit-cli flags, separated by spaces, such as "--timeout 120". Values with spaces go in their own input.'
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Check Node.js
+      id: node
+      shell: bash
+      run: echo "major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
+
+    # The audit needs Node.js 22 or later. An older or missing Node.js is replaced for the rest of the job.
+    - name: Set up Node.js
+      if: steps.node.outputs.major < 22
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    - name: Audit
+      shell: bash
+      env:
+        EAUI_TARGETS: ${{ inputs.targets }}
+        EAUI_TYPE: ${{ inputs.type }}
+        EAUI_STATES: ${{ inputs.states }}
+        EAUI_CHECKS: ${{ inputs.checks }}
+        EAUI_DISPOSABLE: ${{ inputs.disposable }}
+        EAUI_REQUIRE: ${{ inputs.require }}
+        EAUI_NOT_APPLICABLE: ${{ inputs.not-applicable }}
+        EAUI_EXPECT_TEXT: ${{ inputs.expect-text }}
+        EAUI_COOKIE: ${{ inputs.cookie }}
+        EAUI_STRICT: ${{ inputs.strict }}
+        EAUI_ARGS: ${{ inputs.args }}
+      run: node "$GITHUB_ACTION_PATH/tools/audit-action.mjs"

@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- A GitHub Action. The repository root has an `action.yml`, so one step runs the audit in CI: `uses: vietIT2002/enterprise-admin-ui@main` with `targets` and `type`. The inputs `states`, `checks`, `disposable`, `require`, `not-applicable`, `expect-text`, `strict` and `args` match the CLI flags, and `cookie` takes a secret. The inputs reach `tools/audit-action.mjs` as environment variables, never inside a script, and the cookie reaches the audit through `--cookie-env`. The action uses the runner's Chrome and sets up Node.js 24 when the runner's Node.js is older than 22. A CI job runs it on a fixture.
+- `audit-cli.mjs --cookie-file <path>` and `--cookie-env <name>` read cookies from a file or an environment variable, so a session cookie no longer has to sit on a command line where other local processes can read it. A file holds `name=value` entries, one per line, and `#` starts a comment line. Either source can hold several cookies separated by `;`. Messages name the file or variable but never repeat a value.
+- `audit-cli.mjs --no-sandbox` starts the browser without Chrome's sandbox.
+- `audit-cli.mjs --consistency <page> <page>…` compares two or more pages instead of auditing them. It reads each page's pagination, filter bar and page header the way the project's consistency grader reads them, and marks ✗ each page that differs from the pattern most pages share. When no pattern is shared by more than half the pages, it says so and marks every page that disagrees with ≠. It exits 1 when a page differs and 2 when a page or pattern could not be read. `--json` gives each page's signatures and a status per pattern. Tabs and chips count as one kind of status filter, a part one page lacks is not compared, and only records in a table or grid are read. Four fixtures are in `tests/fixtures/consistency/`, and `docs/audit.md` has a section.
+- `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), `SECURITY.md` (private reports through the Security tab) and a pull request template.
+
+### Changed
+- Chrome's sandbox stays on. Before, the CLI always turned it off on Linux. Now it turns it off only as root, in a container (`/.dockerenv`, `/run/.containerenv` or a `container` variable) or when `CI` is set, where the sandbox cannot start. When the sandbox fails to start anywhere else, the error suggests `--no-sandbox`.
+- The README's first screen shows one before/after moment, the install command and three prompts, one of them for the whole app; the measured results, badges and contents follow. `Use it` explains what a whole-app request does. The three moments of `same-data-orders.png` are also separate images that fit a feed.
+- "How it compares" was re-checked on 2026-12-09. `ui-ux-pro-max` moved to `nextlevelbuilder/ui-ux-pro-max-skill`, `taste-skill` now targets company websites, and `office-web-ui-system`, a skill for the same admin niche, has a row.
+
+### Fixed
+- `audit.js` reported `VERSION` 0.5.2, although v0.6.0 added the `pagination` rule. It now reports 0.6.0. `VERSION` names the release that ships the rules, and a test checks it against the CHANGELOG.
+
+### Docs
+- `docs/audit.md` covers pages behind a sign-in, the GitHub Action, and what the audit runs on your machine: the browser and its throwaway profile, no network calls of its own, no files written, which clicks `--checks` makes, the sandbox, and the templates' CDN. The READMEs answer the same question in the FAQ and link to it.
+- CONTRIBUTING explains the `VERSION` rule and links the code of conduct and the security policy.
+
 ## [0.6.0] — 2026-12-06
 
 ### Added

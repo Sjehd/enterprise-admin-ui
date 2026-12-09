@@ -16,7 +16,21 @@ node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type li
 - The CLI opens the page at 1440×900 in an installed Chrome, Edge or Chromium and prints a score from 0 to 100.
 - It exits with 1 on an ✗ error, a failed state or a failed check, so an agent or a CI job can act on it. It exits with 2 when a page, state or check could not run.
 
-Run it with `--help` for every flag, including `--json`, `--strict`, `--cookie`, `--expect-text` and `--timeout`.
+Run it with `--help` for every flag, including `--json`, `--strict`, `--expect-text`, `--timeout` and `--no-sandbox`.
+
+## Pages behind a sign-in
+
+Give the audit a session cookie, and the text a signed-in page shows, so a redirect to the sign-in page fails setup instead of being graded:
+
+```bash
+node <skill folder>/scripts/audit-cli.mjs http://localhost:3000/orders --type list --cookie-file session.txt --expect-text "Signed in as"
+```
+
+- `--cookie-file <path>` reads `name=value` cookies from a file, one per line. Lines starting with `#` are comments.
+- `--cookie-env <name>` reads them from an environment variable, such as a CI secret. Separate several with `;`.
+- `--cookie <name=value>` also works, but other local processes can read a command line. Use it only with a test session.
+
+Use a test account. With a cookie, the audit sees what that user sees.
 
 ## Check the states: `--states`
 
@@ -38,9 +52,78 @@ A check the page has no control for prints `?` (not verified), never a pass. Pas
 
 `--checks` clicks Delete only with `--disposable`. Add `--disposable` only for mock data or a test copy you can reset, never for a page connected to real data: a localhost frontend can still call a production API. Without it, `? confirm` means Delete was not checked, not that it passed.
 
+## Compare pages: `--consistency`
+
+The same function should look and work the same on every page. To check that, give the CLI two or more pages with `--consistency`:
+
+```bash
+node <skill folder>/scripts/audit-cli.mjs --consistency orders.html customers.html invoices.html shipments.html
+```
+
+```text
+Page        Pagination                 Filter bar                    Page header
+orders      range, size, prev/next     search left, status tabs      h1 20px, breadcrumb, action right
+customers   range, size, prev/next     search left, status tabs      h1 20px, breadcrumb, action right
+invoices    range, size, prev/next     search left, status chips     h1 20px, breadcrumb, action right
+shipments   load more              ✗   search right              ✗   h1 24px, action right             ✗
+
+✗ Pagination: shipments differs from the pattern 3 of 4 pages share (range, size, prev/next)
+✗ Filter bar: shipments differs from the pattern 3 of 4 pages share (search left, status tabs)
+✗ Page header: shipments differs from the pattern 3 of 4 pages share (h1 20px, breadcrumb, action right)
+
+1 of 4 pages differs. ✗ differs from the pattern most pages share
+```
+
+These four pages are in `tests/fixtures/consistency/`. A target can be a URL or an HTML file, as for the audit.
+
+It audits nothing. For each page it reads three patterns:
+- **pagination:** range or total, page size, page numbers, Previous/Next, Load more, and whether the pager sits above or below the table;
+- **filter bar:** which side the search box is on, a status filter as tabs, chips or a select, and other filters inline or in a panel;
+- **page header:** heading level and size, a breadcrumb, and where the primary action sits.
+
+The pattern most pages share is the shared one, and a page that differs from it is marked ✗. When no pattern is shared by more than half the pages, it says so and marks every page that disagrees with ≠, without picking one. Then choose one pattern in `DESIGN.md` › Shared patterns and move every page to it.
+
+It exits with 1 when a page differs, and with 2 when a page or pattern could not be read. `--json` prints each page's signatures and, for each pattern, `status` (`same`, `differs`, `split`, `not_compared` or `unreadable`) and the pages in `shared`, `differs`, `absent` and `unreadable`. It takes `--cookie`, `--cookie-file`, `--cookie-env`, `--expect-text`, `--timeout`, `--browser` and `--no-sandbox`, but none of the audit flags.
+
+Limits:
+- Tabs and chips count as one kind of status filter. A part that one page lacks, such as a status filter or a header action, is not compared, since a list with one status needs no status filter.
+- A page without the pattern shows `none` and is not compared: a settings page has no pager. So a list that lost its pager is not caught here.
+- Only records in a `table`, `role="table"` or `role="grid"` are read. A list of cards shows `none` for pagination and filter bar.
+- Status badges, dates and row height are not compared.
+
+## In CI: the GitHub Action
+
+The repository is also a GitHub Action. Start your app in an earlier step, then add one step:
+
+```yaml
+- uses: vietIT2002/enterprise-admin-ui@main
+  with:
+    targets: http://localhost:3000/orders http://localhost:3000/customers
+    type: list
+```
+
+- The step fails on an ✗ error, like the CLI. Add `strict: true` to fail on warnings too.
+- `states: true` and `checks: true` turn on `--states` and `--checks`. `require`, `not-applicable`, `disposable` and `expect-text` work as the flags do. `args` takes any other flag, such as `--timeout 120`.
+- For pages behind a sign-in, pass `cookie: ${{ secrets.AUDIT_COOKIE }}`. The action hands it to the audit through an environment variable, never on a command line.
+- It uses the runner's Chrome. It needs Node.js 22 or later and sets up Node.js 24 when the runner has an older one.
+- Replace `@main` with a release tag to pin a version.
+
+Without GitHub, run `audit-cli.mjs` from a copy of the skill folder in any CI that has Node.js and Chrome.
+
 ## In a browser console or with Playwright
 
 Inject `scripts/audit.js` and run `enterpriseAdminAudit({ pageType: 'list' })`. With Playwright, use `page.addScriptTag({ path })`, then `page.evaluate(...)`.
+
+## What runs on your machine
+
+The skill asks your agent to run `audit-cli.mjs` before it hands a page back. Here is what that does.
+
+- **The browser.** It starts your installed Chrome, Edge or Chromium in headless mode, with a new empty profile in the temp folder. The profile is deleted when the run ends. A profile left by a run that was killed is deleted by a later run after a day. Your own browser profile, cookies and extensions are never used.
+- **The network.** `audit.js` and `audit-cli.mjs` send nothing to any address of their own: no telemetry and no update check, and the browser's background traffic (updates, sync, translation) is turned off. The page you audit loads whatever it loads, as it would in your browser.
+- **Your data.** Results go to the terminal, or to stdout with `--json`. Nothing is uploaded and no other file is written.
+- **Clicks.** Without `--checks`, the audit only reads the page. `--checks` types a search that matches nothing, reads the Export label without clicking it, and switches to print view. It clicks Delete only with `--disposable`, and then blocks every request that click sends with a method other than GET, HEAD or OPTIONS. Use `--disposable` only with mock data or a test copy.
+- **The sandbox.** Chrome's sandbox stays on. On Linux the audit turns it off only where it cannot start: as root, in a container or on CI. `--no-sandbox` turns it off by hand.
+- **The page templates.** `assets/templates/*.html` load Tailwind from `cdn.tailwindcss.com` when opened, so opening one contacts that CDN. They are prototypes to start from; your project's own build replaces the CDN.
 
 ## What it measures
 

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customers</title>
+<!-- audit-cli --consistency fixture: the same pager, filter bar and page header as orders.html and invoices.html. -->
+<style>
+[hidden]{display:none!important}
+html{font:14px/20px system-ui,sans-serif;color:#0f172a;background:#fff}
+body{margin:0;display:flex}
+aside{width:200px;padding:16px;border-right:1px solid #e2e8f0}
+aside a{display:block;color:#0f172a;padding:6px 0}
+main{flex:1;padding:16px 24px}
+.crumbs ol{display:flex;gap:8px;list-style:none;margin:0 0 8px;padding:0;color:#475569}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+h1{font-size:20px;line-height:28px;font-weight:600;margin:0}
+.filters{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+button,input,select{font:inherit;height:32px}
+button{padding:0 12px}
+input{width:240px;padding:0 8px}
+table{border-collapse:collapse;width:100%}
+th,td{height:40px;padding:0 12px;text-align:left;border-bottom:1px solid #e2e8f0}
+.pager{display:flex;justify-content:flex-end;gap:12px;align-items:center;margin-top:12px}
+</style>
+</head>
+<body>
+<aside><nav aria-label="Main"><a href="#">Orders</a><a href="#">Customers</a><a href="#">Invoices</a><a href="#">Shipments</a></nav></aside>
+<main>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#">Sales</a></li><li>Customers</li></ol></nav>
+  <div class="header"><h1>Customers</h1><button type="button">Create customer</button></div>
+  <section aria-label="Customer list">
+    <div class="filters">
+      <input type="search" aria-label="Search customers" placeholder="Search customers">
+      <div role="tablist" aria-label="Status"><button type="button" role="tab" aria-selected="true">All 120</button><button type="button" role="tab" aria-selected="false">Active 112</button><button type="button" role="tab" aria-selected="false">Archived 8</button></div>
+    </div>
+    <table>
+      <thead><tr><th>Code</th><th>Name</th><th>City</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>KH-0201</td><td>Minh Phat Co.</td><td>Ha Noi</td><td>Active</td></tr>
+        <tr><td>KH-0200</td><td>An Binh Store</td><td>Da Nang</td><td>Active</td></tr>
+        <tr><td>KH-0199</td><td>Hoa Hao Pharmacy</td><td>Can Tho</td><td>Archived</td></tr>
+      </tbody>
+    </table>
+    <div class="pager"><span>1–3 of 120</span><label>Rows per page <select><option>25</option><option>50</option><option>100</option></select></label><button type="button">Previous</button><button type="button">Next</button></div>
+  </section>
+</main>
+</body>
+</html>

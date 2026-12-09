@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Docs
+- The GitHub Action example in `docs/audit.md` pins `@v0.7.0` instead of `@main`.
+
 ## [0.7.0] — 2026-12-10
 
 Measured before release, on Claude Sonnet 5.5:

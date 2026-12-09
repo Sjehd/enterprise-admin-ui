@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-10
+
+Measured before release, on Claude Sonnet 5.5:
+- **12 independently written screens, blind review, three pages per screen and side:** 27% → 60% of the acceptance checklist (57–63% by page set). v0.5.8 scored 44% on one page set, and 45 of 108 when re-reviewed with this run's reviewer.
+- **Business rules stated in the prompt:** six rules on two screens appeared on 3 of 3 pages each.
+- **Five-page consistency test:** pagination and filter bar the same on every page in 8 of 8 runs.
+
+The data is in the benchmark repository, and `docs/results.md` has the details.
+
 ### Added
 - A Business rules section in `assets/DESIGN.template.md`: a table of area, rule and source, with examples for payroll, approval limits, masking and export permissions. SKILL.md workflow step 1 records the rules the user states, and step 3 applies every recorded rule. When a screen needs a rule that neither the prompt nor DESIGN.md states, the agent asks; if it goes on without an answer, it shows the assumed value on the screen and names the assumption in the reply. On 12 blind-reviewed screens, rules the prompt did not state rose only from 26% to 33%, because the skill cannot know them.
 - Three rules that the benchmark HELDOUT3 found missing:
@@ -26,7 +35,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - "How it compares" was re-checked on 2026-12-09. `ui-ux-pro-max` moved to `nextlevelbuilder/ui-ux-pro-max-skill`, `taste-skill` now targets company websites, and `office-web-ui-system`, a skill for the same admin niche, has a row.
 
 ### Fixed
-- `audit.js` reported `VERSION` 0.5.2, although v0.6.0 added the `pagination` rule. It now reports 0.6.0. `VERSION` names the release that ships the rules, and a test checks it against the CHANGELOG.
+- `audit.js` reported `VERSION` 0.5.2 in v0.6.0, although v0.6.0 added the `pagination` rule. `VERSION` now names the release that ships the rules, 0.7.0 here, and a test checks it against the CHANGELOG.
 
 ### Docs
 - `docs/audit.md` covers pages behind a sign-in, the GitHub Action, and what the audit runs on your machine: the browser and its throwaway profile, no network calls of its own, no files written, which clicks `--checks` makes, the sandbox, and the templates' CDN. The READMEs answer the same question in the FAQ and link to it.
@@ -268,6 +277,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `scripts/audit.js`, a dependency-free browser audit (17 rules, 0–100 score). Version 0.2.0 replaces the tracked-uppercase rule with `uppercase-text`.
 - Benchmark: 8 briefs plus 3 held-out briefs with acceptance checklists, and runs without and with the skill. Kept in the development repository, not published here.
 
+[0.7.0]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.7.0
 [0.6.0]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.6.0
 [0.5.10]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.5.10
 [0.5.9]: https://github.com/vietIT2002/enterprise-admin-ui/releases/tag/v0.5.9

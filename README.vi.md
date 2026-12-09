@@ -4,7 +4,7 @@
 
 **Màn hình quản trị chạy đúng ngay từ ngày đầu.** enterprise-admin-ui là một Agent Skill cho Claude Code, Codex, Cursor và GitHub Copilot. Skill này dạy coding agent của bạn cách phần mềm doanh nghiệp lâu năm vận hành. Dùng skill cho trang quản trị, công cụ back-office, ERP, CRM và các màn hình khác nằm sau trang đăng nhập.
 
-[![Cùng một trang đơn hàng, từ cùng prompt và cùng dữ liệu. Không có skill: các ô KPI phía trên bảng và tiêu đề cột viết hoa toàn bộ. Có skill: tab trạng thái kèm số lượng, số kết quả kèm tổng tiền, tiêu đề cột chỉ viết hoa chữ đầu, chọn hàng và nút Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3)
+[![Cùng một trang đơn hàng, từ cùng prompt và cùng dữ liệu. Không có skill: các ô KPI phía trên bảng và tiêu đề cột viết hoa toàn bộ. Có skill: tab trạng thái kèm số lượng, số kết quả kèm tổng tiền, tiêu đề cột chỉ viết hoa chữ đầu, chọn hàng và nút Export](docs/img/same-data-orders-1-first-screen.png)](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070)
 
 Cài từ thư mục dự án của bạn:
 
@@ -22,15 +22,15 @@ Rồi thử một prompt:
 /enterprise-admin-ui Áp dụng skill này cho toàn bộ app, giữ màu thương hiệu của chúng tôi
 ```
 
-[Xem mọi màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=heldout3). Thêm các khoảnh khắc từ trang đơn hàng ở trên: [tìm kiếm không có kết quả](docs/img/same-data-orders-2-no-results.png) và [xóa một đơn hàng](docs/img/same-data-orders-3-delete.png).
+[Xem mọi màn hình, không có và có skill](https://vietit2002.github.io/enterprise-admin-ui-benchmark/?suite=v070). Thêm các khoảnh khắc từ trang đơn hàng ở trên: [tìm kiếm không có kết quả](docs/img/same-data-orders-2-no-results.png) và [xóa một đơn hàng](docs/img/same-data-orders-3-delete.png).
 
 ## Kết quả đo được, không phải lời tuyên bố
 
-- **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 19% những gì mỗi màn hình cần khi không có skill, và 44% khi có skill (Claude Sonnet 5.5, skill v0.5.8). Tức là tăng hơn gấp đôi, nhưng vẫn chưa tới một nửa những gì một màn hình cần, nên bạn cần review những gì skill dựng. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
-- **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill phiên bản 0.6.0 giữ phân trang và bộ lọc giống nhau ở mọi trang trong 4/4 lượt chạy; với một phiên bản trước đó của skill, kết quả là 0/4. Trong cả tám lượt chạy skill hiện tại (bốn lượt trong số đó trên một biến thể có theme riêng), thanh bộ lọc khớp nhau ở 6/8 lượt. Đo ngày 2026-12-02 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
-- **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 26% lên 33%. Hãy đưa chúng vào prompt hoặc vào mục Business rules của `DESIGN.md`, và skill sẽ áp dụng. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
+- **Kết quả chấm mù:** trên 12 màn hình chưa từng dùng để tinh chỉnh skill, các trang đáp ứng được 27% những gì mỗi màn hình cần khi không có skill, và 60% khi có skill (Claude Sonnet 5.5, skill v0.7.0, ba trang cho mỗi màn hình; 57–63% tùy bộ trang). Tức là tăng hơn gấp đôi, nhưng vẫn còn thiếu khoảng 40% những gì một màn hình cần, nên bạn cần review những gì skill dựng. Checklist được viết độc lập, và các trang được chấm mù. [Cách đo](docs/results.md#two-kinds-of-numbers)
+- **Kết quả về tính nhất quán:** trên một app thử nghiệm có năm trang, skill phiên bản 0.7.0 giữ phân trang và thanh bộ lọc giống nhau ở mọi trang trong 8/8 lượt chạy (bốn lượt trong số đó trên một biến thể có theme riêng); với một phiên bản trước đó của skill, kết quả là 0/4. Cả sáu pattern dùng chung, kể cả phần đầu trang, khớp nhau ở 7/8 lượt. Đo ngày 2026-12-09 với một model, một app thử nghiệm và biến thể của nó, cùng một bộ chấm điểm do chính dự án xây dựng. [Chi tiết và giới hạn](docs/results.md#consistency-across-pages)
+- **Giới hạn:** skill không biết nghiệp vụ của bạn. Trên cùng 12 màn hình, các quy tắc mà prompt không nêu, như các khoản khấu trừ lương bắt buộc, tăng từ 33% lên 46%. Khi prompt nêu rõ, skill sẽ áp dụng: sáu quy tắc được nêu trên hai màn hình đều có mặt ở cả 3/3 trang. Hãy đưa chúng vào prompt hoặc vào mục Business rules của `DESIGN.md`. [Skill giúp ở đâu, và không giúp được ở đâu](docs/results.md#where-it-helps-and-where-it-cannot)
 
-[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.6.0](https://img.shields.io/badge/version-0.6.0-blue)
+[![CI](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml/badge.svg)](https://github.com/vietIT2002/enterprise-admin-ui/actions/workflows/ci.yml) ![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue) ![Phiên bản 0.7.0](https://img.shields.io/badge/version-0.7.0-blue)
 
 **Mục lục:** [Màn hình thay đổi thế nào](#màn-hình-của-bạn-thay-đổi-thế-nào) · [Cài đặt](#cài-đặt) · [Cách dùng](#cách-dùng) · [Cách skill hoạt động](#cách-skill-hoạt-động) · [So sánh](#so-sánh-với-các-skill-khác) · [Câu hỏi thường gặp](#câu-hỏi-thường-gặp) · [Đóng góp](#đóng-góp)
 
@@ -256,7 +256,7 @@ Dựa trên repository của từng skill, tính đến ngày 2026-12-09.
 | `thienanblog/awesome-ai-agent-skills` · `office-web-ui-system` | Dashboard, trang quản trị, CRM/ERP và màn hình CRUD | Một phần (loại trang, thanh bộ lọc, bảng, trạng thái; không có vai trò, audit log, phê duyệt hay định dạng theo locale) |
 | **enterprise-admin-ui** | Màn hình nghiệp vụ, cố ý không hào nhoáng | Danh sách, bộ lọc, thao tác hàng loạt, form có dòng hàng, phân quyền, lịch sử thay đổi, phê duyệt, nhập dữ liệu, định dạng theo locale, đủ mọi trạng thái |
 
-**Trên màn hình quản lý** (chấm mù, cùng 12 đề viết độc lập, mỗi đề một trang, Claude Sonnet 5.5), enterprise-admin-ui đạt 44% checklist nghiệm thu, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% và không dùng skill 19%. Đây là lĩnh vực sở trường của skill này, và các skill khác chạy mà không có script của chúng. Lượt đo đó không có office-web-ui-system. [Phương pháp và dữ liệu](docs/results.md#how-it-compares)
+**Trên màn hình quản lý** (chấm mù, cùng 12 đề viết độc lập, mỗi đề một trang, Claude Sonnet 5.5), enterprise-admin-ui v0.5.8 đạt 44% checklist nghiệm thu, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% và không dùng skill 19%. Đây là lĩnh vực sở trường của skill này, và các skill khác chạy mà không có script của chúng. Lượt đo đó không có office-web-ui-system. [Phương pháp và dữ liệu](docs/results.md#how-it-compares)
 
 Các skill này dùng kết hợp được với nhau. Dùng một skill thẩm mỹ cho website marketing và skill này cho ứng dụng sau trang đăng nhập.
 

@@ -10,39 +10,43 @@ The benchmark gives two kinds of numbers. They answer different questions, so re
 
 | Question | How it is measured | Without | With the skill |
 |---|---|---|---|
-| **Does the page do what the screen needs?** | An acceptance checklist per screen, written by an agent that never read the skill. One reviewer per page, who does not know which setup built it. 12 screens, 108 items per side, Claude Sonnet 5.5 with skill v0.5.8 | 19% | **44%** |
-| Does the page follow the skill's own rules? | The skill's audit (`audit.js`): text size, contrast, alignment, row height and template tells, scored 0–100. Same 12 screens, median score | 69 | 90 |
+| **Does the page do what the screen needs?** | An acceptance checklist per screen, written by an agent that never read the skill. One reviewer per page, who does not know which setup built it. 12 screens, three pages per screen and side (108 items per page set), Claude Sonnet 5.5 with skill v0.7.0 | 27% | **60%** (57–63% by page set) |
+| Does the page follow the skill's own rules? | The skill's audit (`audit.js`, 25 rules): text size, contrast, alignment, row height and template tells, scored 0–100. Same 12 screens, median score | 73 | 90 |
 
-A page can score 100 on the audit and still miss much of what its screen needs. The audit checks the rules a browser can measure; the checklist checks whether the screen does its job. Judge the skill by the first row: it more than doubles what agents get right and still leaves more than half for your review.
+A page can score 100 on the audit and still miss much of what its screen needs. The audit checks the rules a browser can measure; the checklist checks whether the screen does its job. Judge the skill by the first row: it more than doubles what agents get right and still leaves about 40% for your review.
+
+**Against the earlier version.** v0.5.8 reached 44% (47 of 108 items) on the same 12 screens, one page each. Its pages, reviewed again with the 0.7.0 run's reviewer, scored 45 of 108. Each 0.7.0 page set scored 62–68. The reviewer is not more lenient: the gain is the skill's. The side without the skill also rose, from 19% to 27%. Those pages were built fresh with a newer Claude Code.
 
 ## Where it helps, and where it cannot
 
-On the same 12 screens (Claude Sonnet 5.5, skill v0.5.8):
-- **By theme:** empty, loading and error states 12% → 59%; search, filters and counts 16% → 54%; a confirmation before deleting 25% → 63%.
-- **UI behaviour** (states, filters and counts, formatting, confirmations, keyboard access, print, export): 14% → **51%**.
-- **Business rules the prompt did not state** (statutory payroll deductions, masking secrets in an audit log): 26% → 33%. Put those in your prompt or your project's docs; the skill does not know your business.
+On the same 12 screens (Claude Sonnet 5.5, skill v0.7.0, three page sets):
+- **UI behaviour** (states, filters and counts, formatting, confirmations, keyboard access, print, export): 24% → **70%**. With v0.5.8 it was 51%.
+- **Business rules the prompt did not state** (statutory payroll deductions, masking secrets in an audit log): 33% → 46%. The skill does not know your business.
+- **Business rules the prompt states** (two of the screens, with three rules each in the prompt: the insurance base and rates, tax deductions and the overtime rate on a payslip; the aging basis, a credit hold limit and hidden small balances on an aging report): every rule appeared on 3 of 3 pages, and no page used a different value. Put your rules in your prompt or in the Business rules section of `DESIGN.md`.
+
+With v0.5.8, by theme: empty, loading and error states 12% → 59%; search, filters and counts 16% → 54%; a confirmation before deleting 25% → 63%.
 
 ## The benchmark data
 
-Every page, screenshot, audit and review, with the briefs, prompts and tools, is in [enterprise-admin-ui-benchmark](https://github.com/vietIT2002/enterprise-admin-ui-benchmark), and the [gallery](https://vietit2002.github.io/enterprise-admin-ui-benchmark/) shows the pages side by side. The two suites behind the numbers above are [HELDOUT3](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-06-heldout3-claude-green/HELDOUT3.md) and [HELDOUT4](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-06-heldout4-new-claude-green/HELDOUT4.md).
+Every page, screenshot, audit and review, with the briefs, prompts and tools, is in [enterprise-admin-ui-benchmark](https://github.com/vietIT2002/enterprise-admin-ui-benchmark), and the [gallery](https://vietit2002.github.io/enterprise-admin-ui-benchmark/) shows the pages side by side. The suite behind the numbers above is [V070](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-12-10-v070-claude-green/V070.md). The v0.5.8 suites are [HELDOUT3](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-06-heldout3-claude-green/HELDOUT3.md) and [HELDOUT4](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-06-heldout4-new-claude-green/HELDOUT4.md).
 
 ## Consistency across pages
 
 When an agent builds or redesigns several pages, each page can end up with its own pager, filter bar and page header. The skill's Shared patterns step addresses this: when a task covers two or more screens, the agent chooses one implementation of each pattern, builds it once and moves every screen to it, and records the choice in `DESIGN.md`.
 
-**The test:** one five-page attendance admin whose pages handle pagination, filters, the page header and status colours in different ways ([the test app](../tests/agent-eval/consistency/FIXTURE.md)). The agent was asked to apply the skill to the whole app, or to redesign it. Measured on 2026-12-02 with Sonnet.
+**The test:** one five-page attendance admin whose pages handle pagination, filters, the page header and status colours in different ways ([the test app](../tests/agent-eval/consistency/FIXTURE.md)). The agent was asked to apply the skill to the whole app, or to redesign it. Measured on 2026-12-09 with Sonnet, on v0.7.0. Version 0.7.0 also runs `audit-cli.mjs --consistency` on the pages before it replies.
 
-**Which version:** 0.6.0, the release that added the Shared patterns step (see the [changelog](../CHANGELOG.md)). The baseline runs used the skill before this step: release 0.5.10 plus later changes on `main`.
+- **Pagination and filter bar the same on every page:** 8 of 8 runs. Four were on the base app, against 0 of 4 for the skill before the Shared patterns step (release 0.5.10 plus later changes on `main`).
+- **All six shared patterns** (pagination, filter bar, page header, status badges, dates, table rows): 7 of 8 runs. In the eighth, the report page's header had no action on the right, unlike the other four pages.
+- **A variant with a shared AI theme** ([the theme variant](../tests/agent-eval/consistency/FIXTURE-THEME.md)): the template-tell theme values were replaced and the accent kept in 4 of 4 runs.
+- Every page scored 100 on the audit, and every page kept its function.
+- v0.6.0, measured on 2026-12-02 in the same way, matched the filter bar in 6 of 8 runs and pagination in 7 of 8.
 
-- **Pagination and filter bar the same on every page:** 4 of 4 runs on the base app, against 0 of 4 for the skill before the step.
-- **Across all 8 runs of the current skill** (the base app and the theme variant): the filter bar matched in 6 of 8, and pagination in 7 of 8. The eighth pagination result was a grader misreading.
-- **A variant with a shared AI theme** ([the theme variant](../tests/agent-eval/consistency/FIXTURE-THEME.md)): the template-tell theme values were replaced and the accent kept in 4 of 4 runs of the current skill.
-
-**Limits:** one test app and its variant, one model and a self-built grader ([`grade.mjs`](../tests/agent-eval/consistency/grade.mjs)). The run outputs are not published; the test app and the grader are. Read these numbers as a signal on one kind of app, not as a general rate.
+**Limits:** one test app and its variant, one model and a self-built grader ([`grade.mjs`](../tests/agent-eval/consistency/grade.mjs)). The 0.7.0 runs (pages, screenshots and grades) are in the benchmark repository under [`2026-12-10-v070-consistency`](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/tree/main/benchmark/runs/2026-12-10-v070-consistency). Read these numbers as a signal on one kind of app, not as a general rate.
 
 ## How it compares
 
-**Measured on management screens** (blind, the same 12 independently written briefs, one page each, Claude Sonnet 5.5): enterprise-admin-ui passed **44%** of the acceptance checklist, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% and no skill 19%. These are this skill's home ground, and the other skills ran without their scripts. See [COMPARE](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-07-compare-blind/COMPARE.md).
+**Measured on management screens** (blind, the same 12 independently written briefs, one page each, Claude Sonnet 5.5): enterprise-admin-ui v0.5.8 passed **44%** of the acceptance checklist, ui-ux-pro-max 30%, impeccable 19%, frontend-design 18% and no skill 19%. These are this skill's home ground, and the other skills ran without their scripts. See [COMPARE](https://github.com/vietIT2002/enterprise-admin-ui-benchmark/blob/main/benchmark/runs/2026-11-07-compare-blind/COMPARE.md).
 
 Each of those skills is built for different goals; the README's [comparison table](../README.md#how-it-compares) shows what each one focuses on.
 

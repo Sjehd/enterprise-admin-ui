@@ -60,7 +60,7 @@ When the line count of `SKILL.md` changes, update the line count in the three RE
   Use `content=""` for a page that must score 100.
 - **A false positive.** Add the page that was flagged wrongly as a clean fixture, then fix the rule.
 - **A new rule.** Add a fixture that fails it: a test checks that every rule fails on at least one fixture. Update the rule count in the three READMEs.
-- **Versions.** `VERSION` in `audit.js` names the release that ships its rules, so every result says which rule set ran. With the first `audit.js` change after a release, set it to the next release (`0.6.0` → `0.7.0`), and describe the change under `[Unreleased]` in `CHANGELOG.md`. A test checks both.
+- **Versions.** `VERSION` in `audit.js` names the release that ships its rules, so every result says which rule set ran. With the first `audit.js` change after a release, set it to the next release (`0.7.0` → `0.8.0`), and describe the change under `[Unreleased]` in `CHANGELOG.md`. A test checks both.
 
 ## Changing a page template
 

@@ -1122,11 +1122,15 @@ async function settleInPage({ quietMs, capMs, waitForPlaceholders = true }) {
   return left;
 }
 
-// Runs in the page: whether it loads the Tailwind Play CDN, and whether that script ran.
+// Runs in the page: whether it loads the Tailwind Play CDN, whether that script ran, and whether Tailwind's base
+// styles arrived another way (a prebuilt stylesheet, as the skill's page templates link): its custom properties on
+// every element.
 function tailwindInPage() {
+  const vars = getComputedStyle(document.body || document.documentElement);
   return {
     uses: [...document.scripts].some((s) => /cdn\.tailwindcss\.com/.test(s.src)),
     loaded: typeof window.tailwind !== 'undefined',
+    styled: ['--tw-ring-offset-width', '--tw-border-spacing-x'].some((name) => vars.getPropertyValue(name).trim() !== ''),
   };
 }
 
@@ -1785,7 +1789,7 @@ async function withPage(browser, url, { waitForPlaceholders = true, cookies = []
 function auditPage(browser, url, pageType, auditSource, { snapshot = false, ...who } = {}) {
   return withPage(browser, url, who, async (send, { loadingPlaceholders }) => {
     const tailwind = await evaluate(send, `(${tailwindInPage})()`);
-    if (tailwind.uses && !tailwind.loaded) {
+    if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
       throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run the audit again');
     }
     await evaluate(send, auditSource);
@@ -1917,7 +1921,7 @@ async function behaviourChecks(limited, url, pageType, disposable, { require = [
 function readPatterns(browser, url, who = {}) {
   return withPage(browser, url, who, async (send, { loadingPlaceholders }) => {
     const tailwind = await evaluate(send, `(${tailwindInPage})()`);
-    if (tailwind.uses && !tailwind.loaded) {
+    if (tailwind.uses && !tailwind.loaded && !tailwind.styled) {
       throw new Error('Tailwind CDN did not load, so the page has none of its styles. Check the network and run again');
     }
     const signatures = await evaluate(send, `(${patternsInPage})(${JSON.stringify(PATTERNS.search)})`, false, AUDIT_TIMEOUT_MS);

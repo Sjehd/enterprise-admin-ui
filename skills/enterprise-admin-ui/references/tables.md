@@ -14,6 +14,8 @@ Read this when you build any data table: a list page, a related list on a detail
 - [Inline editing](#inline-editing)
 - [Truncation](#truncation)
 - [Totals row](#totals-row)
+- [Label–value tables](#labelvalue-tables)
+- [Rows that expand](#rows-that-expand)
 - [Status column](#status-column)
 - [Code: DataTable excerpt](#code-datatable-excerpt)
 
@@ -129,6 +131,48 @@ Keep the table header visible in every state and put the message in the body, sp
 - Figures are computed values, not formulas in cells. Say what they cover: "Total (this page)" or "Total (1.284 matching)".
 - A line-items table puts subtotal, tax and total below the table in a narrow right block (`ml-auto w-72`), labels left and figures right.
 - Mixed currencies show the ISO code beside each total: `formatMoney(value, currency, locale, { currencyDisplay: 'code' })` prints "1.250.000 VND · 54,20 USD". Never add different currencies into one number.
+
+## Label–value tables
+
+Payslip lines, an order summary and a record's key facts are tables whose rows are a label and its value. They have no column headers.
+- Each label is a row header, `<th scope="row">`, so a screen reader reads "Bảo hiểm xã hội (8%), 1.200.000 ₫" instead of a bare amount (audit `row-header`).
+- Labels are left-aligned in normal weight (`font-normal`); values follow the number rules above.
+- Name the table with `aria-label` or a heading it references, such as "Khấu trừ".
+
+```html
+<table aria-label="Khấu trừ" class="w-full text-sm">
+  <tbody>
+    <tr class="h-10 border-b"><th scope="row" class="px-3 text-left font-normal">Bảo hiểm xã hội (8%)</th><td class="px-3 text-right tabular-nums">1.200.000 ₫</td></tr>
+    <tr class="h-10 border-b"><th scope="row" class="px-3 text-left font-normal">Bảo hiểm y tế (1,5%)</th><td class="px-3 text-right tabular-nums">225.000 ₫</td></tr>
+    <tr class="h-10 font-medium"><th scope="row" class="px-3 text-left font-medium">Tổng khấu trừ</th><td class="px-3 text-right tabular-nums">1.425.000 ₫</td></tr>
+  </tbody>
+</table>
+```
+
+## Rows that expand
+
+Some rows open in place to show what they contain: an order's lines, a payslip's breakdown, a job's log.
+- The toggle is a `<button>` in the row's first cell with `aria-expanded` and `aria-controls` set to the id of the detail row. Its name names the record: "Show lines of order DH-1043". Its chevron icon is `aria-hidden="true"` and turns when the row is open.
+- The detail row follows the row directly: one `<td colspan>` across all columns, hidden with the `hidden` attribute while closed.
+- Enter and Space toggle it, and focus stays on the button. Opening a row never moves the other rows' selection or scroll position.
+- Use it for a short look inside the record. When people need to edit what is inside, link to the detail page instead.
+
+```html
+<tr class="h-10 border-b">
+  <td class="px-3">
+    <button type="button" aria-expanded="false" aria-controls="lines-DH-1043" class="inline-flex size-6 items-center justify-center rounded"
+            onclick="const open = this.getAttribute('aria-expanded') === 'true'; this.setAttribute('aria-expanded', String(!open)); document.getElementById('lines-DH-1043').hidden = open;">
+      <svg aria-hidden="true" class="size-4">…</svg><span class="sr-only">Show lines of order DH-1043</span>
+    </button>
+  </td>
+  <th scope="row" class="px-3 text-left font-normal"><a href="/orders/DH-1043">DH-1043</a></th>
+  <td class="px-3">Công ty Minh Phát</td>
+  <td class="px-3 text-right tabular-nums">12.450.000 ₫</td>
+</tr>
+<tr id="lines-DH-1043" hidden>
+  <td colspan="4" class="bg-slate-50 px-3 py-2">…the order's lines, as a table with its own headers…</td>
+</tr>
+```
 
 ## Status column
 

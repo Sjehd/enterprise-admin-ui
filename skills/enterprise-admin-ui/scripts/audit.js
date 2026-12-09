@@ -15,7 +15,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '0.6.0';
+  const VERSION = '0.7.0';
   const WEIGHTS = { error: 10, warn: 4 };
   const MAX_EXAMPLES = 5;
 
@@ -29,8 +29,10 @@
     'numeric-align',
     'tabular-nums',
     'table-above-fold',
+    'row-header',
     'pagination',
     'icon-button-name',
+    'slot-name',
     'target-size',
     'text-contrast',
     'no-gradient',
@@ -1258,7 +1260,64 @@
     measured(ctx, 'contact-link', n);
   }
 
-  const CHECKS = [checkTypography, checkRadius, checkTables, checkPagination, checkControlNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkInputTypes, checkContactLinks];
+  // A label–value table (payslip lines, a summary) has no column headers, and most of its rows are a label and its
+  // value. Each label is a row header (<th>, scope="row"), so a screen reader reads the value with its label. A table
+  // with column headers or form controls is not a label–value table.
+  function checkRowHeaders(ctx) {
+    let n = 0;
+    for (const table of ctx.doc.querySelectorAll('table')) {
+      if (!ctx.visible(table) || table.closest('[role="presentation"], [role="none"], [role="grid"]')) continue;
+      if (table.querySelector('thead th, input, select, textarea, button')) continue;
+      const rows = Array.from(table.rows).filter((r) => r.closest('table') === table && ctx.visible(r));
+      if (rows.length < 2) continue;
+      const first = Array.from(rows[0].cells);
+      if (first.length > 1 && first.every((c) => c.tagName === 'TH')) continue;
+      const label = (c) => {
+        const t = (c.innerText || '').trim();
+        return t.length > 0 && !isNumericText(t);
+      };
+      const pairs = rows.filter((r) => r.cells.length === 2 && label(r.cells[0]));
+      if (pairs.length < 2 || pairs.length * 4 < rows.length * 3) continue;
+      n += pairs.length;
+      for (const r of pairs) {
+        const cell = r.cells[0];
+        if (cell.tagName === 'TH' || cell.getAttribute('role') === 'rowheader') continue;
+        report(ctx, 'row-header', 'warn', 'In a label–value table, each label is a row header: <th scope="row">, so a screen reader reads the value with its label', cell, '<td> label', '<th scope="row">');
+      }
+    }
+    measured(ctx, 'row-header', n);
+  }
+
+  // A free slot in a calendar or booking grid says which slot it is. Several controls that all read "Free" or
+  // "Available" give a screen reader no way to tell them apart, so each name carries the date or time
+  // ("Book Tue 11/11/2026, 09:00"). Only names shared by two or more controls are measured.
+  const FREE_SLOT = /^(?:free|available|free slot|available slot|book|book now|reserve|trống|còn trống|rảnh|đặt|đặt lịch|空闲|可预约|预约)$/iu;
+  const SLOT_WHEN = /\d|\b(?:mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|thứ|chủ nhật|tháng|周|星期|月/iu;
+
+  function checkSlotNames(ctx) {
+    const byText = new Map();
+    for (const el of ctx.doc.querySelectorAll('button, a[href], [role="button"], [role="gridcell"][tabindex]')) {
+      if (!ctx.visible(el)) continue;
+      const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+      if (!FREE_SLOT.test(text)) continue;
+      const key = text.toLowerCase();
+      if (!byText.has(key)) byText.set(key, []);
+      byText.get(key).push(el);
+    }
+    let n = 0;
+    for (const els of byText.values()) {
+      if (els.length < 2) continue;
+      n += els.length;
+      for (const el of els) {
+        const name = accessibleName(ctx, el);
+        if (SLOT_WHEN.test(name)) continue;
+        report(ctx, 'slot-name', 'warn', 'Free slots name their date and time ("Book Tue 11/11/2026, 09:00"), not only "Free": the same name on every slot cannot be told apart', el, '"' + name + '"', 'the date or time in the name');
+      }
+    }
+    measured(ctx, 'slot-name', n);
+  }
+
+  const CHECKS = [checkTypography, checkRadius, checkTables, checkRowHeaders, checkPagination, checkControlNames, checkSlotNames, checkTargetSize, checkContrast, checkDecoration, checkPrimaryActions, checkHiddenOverridden, checkSticky, checkLabelPosition, checkInputTypes, checkContactLinks];
 
   // ------------------------------------------------------------------ entry point
 

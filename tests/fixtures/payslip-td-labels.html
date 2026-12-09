@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi-VN">
+<head>
+<meta charset="utf-8">
+<!-- The same payslip with each label in a <td>: a screen reader reads "1.200.000 ₫" without saying what it is.
+     The audit reports row-header. -->
+<meta name="audit-page-type" content="document">
+<meta name="audit-expect" content="row-header">
+<title>Phiếu lương 11/2026 · Nguyễn Văn An</title>
+<style>
+  [hidden] { display: none !important; }
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; max-width: 720px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 16px 0 8px; }
+  .muted { color: #475569; }
+  table { border-collapse: collapse; width: 100%; }
+  td { height: 40px; padding: 0 12px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  td.amount { text-align: right; font-variant-numeric: tabular-nums; }
+  .total td { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Phiếu lương tháng 11/2026</h1>
+  <p class="muted">Nguyễn Văn An · NV-0142 · Phòng Kinh doanh</p>
+  <h2>Thu nhập</h2>
+  <table aria-label="Thu nhập">
+    <tbody>
+      <tr><td>Lương cơ bản</td><td class="amount">15.000.000 ₫</td></tr>
+      <tr><td>Phụ cấp ăn trưa</td><td class="amount">730.000 ₫</td></tr>
+      <tr><td>Thưởng doanh số</td><td class="amount">2.500.000 ₫</td></tr>
+      <tr class="total"><td>Tổng thu nhập</td><td class="amount">18.230.000 ₫</td></tr>
+    </tbody>
+  </table>
+  <h2>Khấu trừ</h2>
+  <table aria-label="Khấu trừ">
+    <tbody>
+      <tr><td>Bảo hiểm xã hội (8%)</td><td class="amount">1.200.000 ₫</td></tr>
+      <tr><td>Bảo hiểm y tế (1,5%)</td><td class="amount">225.000 ₫</td></tr>
+      <tr><td>Bảo hiểm thất nghiệp (1%)</td><td class="amount">150.000 ₫</td></tr>
+      <tr class="total"><td>Tổng khấu trừ</td><td class="amount">1.575.000 ₫</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-## [0.7.0] — 2026-12-09
+## [0.7.0] — 2026-12-10
 
 Measured before release, on Claude Sonnet 5.5:
 - **12 independently written screens, blind review, three pages per screen and side:** 27% → 60% of the acceptance checklist (57–63% by page set). v0.5.8 scored 44% on one page set, and 45 of 108 when re-reviewed with this run's reviewer.

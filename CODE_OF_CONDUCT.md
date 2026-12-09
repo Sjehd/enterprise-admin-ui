@@ -13,7 +13,9 @@ Not acceptable: harassment, insults, sexualised language or images, personal or 
 
 ## Reporting
 
-Report a comment, issue, pull request or discussion with **Report content** in its ⋯ menu. The report goes privately to the maintainers. Every report is reviewed, and the reporter's identity is kept private.
+Email [vietqv2002@gmail.com](mailto:vietqv2002@gmail.com) with links to what happened. Only the maintainer reads this inbox. Every report is reviewed, and the reporter's identity is kept private.
+
+You can also report a comment, issue, pull request or discussion to GitHub from its ⋯ menu. That report goes to GitHub's Trust & Safety team, not to the maintainer.
 
 ## Enforcement
 

@@ -69,6 +69,8 @@ Read this when you build or review any screen for keyboard, screen-reader, zoom 
 - **Tables:**
   - A data table is a `<table>` with `<th scope="col">` headers and either a `<caption>` (`sr-only` when the `<h1>` already says it) or an `aria-label`, not both [WCAG 1.3.1; SLDS, Atlassian]. Layout never uses a table.
   - The identifier cell may be `<th scope="row">`, so each cell is read with its record `[inferred]`.
+  - In a label–value table (payslip lines, a summary), every label is `<th scope="row">`, so each value is read with its label [WCAG 1.3.1] (`tables.md`, audit `row-header`).
+  - A row that expands in place has a toggle `<button>` with `aria-expanded` and `aria-controls` set to the detail row, named after the record: "Show lines of order DH-1043" [WCAG 4.1.2] (`tables.md`).
   - The sorted column's `<th>` carries `aria-sort="ascending"` or `"descending"`; other headers carry none. The sort control is a `<button>` inside the `<th>` [Polaris].
   - The actions column has a visually hidden header: `<span class="sr-only">Actions</span>` (`tables.md`).
   - The header checkbox is "Select all rows on this page" and exposes its mixed state (native `indeterminate`, or `aria-checked="mixed"` on a custom checkbox); each row checkbox is "Select order DH-1043" [WCAG 4.1.2].

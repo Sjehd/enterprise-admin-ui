@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi-VN">
+<head>
+<meta charset="utf-8">
+<!-- A payslip: its lines are label–value tables with no column headers, and each label is <th scope="row">, so a
+     screen reader reads every amount with its label. The audit finds nothing. -->
+<meta name="audit-page-type" content="document">
+<meta name="audit-expect" content="">
+<title>Phiếu lương 11/2026 · Nguyễn Văn An</title>
+<style>
+  [hidden] { display: none !important; }
+  html { font: 14px/20px system-ui, sans-serif; color: #0f172a; background: #fff; }
+  body { margin: 0; }
+  main { padding: 16px 24px; max-width: 720px; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 16px 0 8px; }
+  .muted { color: #475569; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { height: 40px; padding: 0 12px; border-bottom: 1px solid #e2e8f0; }
+  th { text-align: left; font-weight: 400; }
+  td { text-align: right; font-variant-numeric: tabular-nums; }
+  .total th, .total td { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Phiếu lương tháng 11/2026</h1>
+  <p class="muted">Nguyễn Văn An · NV-0142 · Phòng Kinh doanh</p>
+  <h2>Thu nhập</h2>
+  <table aria-label="Thu nhập">
+    <tbody>
+      <tr><th scope="row">Lương cơ bản</th><td>15.000.000 ₫</td></tr>
+      <tr><th scope="row">Phụ cấp ăn trưa</th><td>730.000 ₫</td></tr>
+      <tr><th scope="row">Thưởng doanh số</th><td>2.500.000 ₫</td></tr>
+      <tr class="total"><th scope="row">Tổng thu nhập</th><td>18.230.000 ₫</td></tr>
+    </tbody>
+  </table>
+  <h2>Khấu trừ</h2>
+  <table aria-label="Khấu trừ">
+    <tbody>
+      <tr><th scope="row">Bảo hiểm xã hội (8%)</th><td>1.200.000 ₫</td></tr>
+      <tr><th scope="row">Bảo hiểm y tế (1,5%)</th><td>225.000 ₫</td></tr>
+      <tr><th scope="row">Bảo hiểm thất nghiệp (1%)</th><td>150.000 ₫</td></tr>
+      <tr class="total"><th scope="row">Tổng khấu trừ</th><td>1.575.000 ₫</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>
